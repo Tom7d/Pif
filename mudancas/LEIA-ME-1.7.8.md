@@ -18,7 +18,7 @@ O código-fonte da 1.7.7 não estava no GitHub, então a 1.7.8 foi feita em cima
 - `embaralhar.js` — a animação (entra no `index.html` do app).
 - `build_apk.py` — troca o `index.html`, sobe a versão (1.7.7 → 1.7.8, código 16), monta e assina o APK.
 
-O APK pronto está em `apk/PifDaMesa-1.7.8.apk`.
+O APK pronto está em `apk/` (versão mais nova).
 
 **Atenção:** a 1.7.8 tem uma assinatura nova. Quem tem a 1.7.7 instalada precisa desinstalar
 antes de instalar a 1.7.8. A chave de assinatura não fica neste repositório.

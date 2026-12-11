@@ -2,11 +2,11 @@
 """Gera o APK novo do Pif da Mesa a partir do APK 1.7.7.
 
 1. Troca o index.html (com a animação de abrir e embaralhar os baralhos).
-2. Sobe a versão (versionName 1.7.7 -> 1.7.8, versionCode 15 -> 16).
+2. Sobe a versão (versionName 1.7.7 -> a nova, versionCode 15 -> o novo).
 3. Monta o zip alinhado (arquivos guardados sem compressão começam em múltiplo de 4).
 4. Assina com o esquema v2 (o app pede Android 8+, então o v1 não é necessário).
 
-Uso: build_apk.py ORIGINAL.apk index.html chave.pem cert.der SAIDA.apk
+Uso: build_apk.py ORIGINAL.apk index.html chave.pem cert.der SAIDA.apk [VERSAO] [CODIGO]
 """
 import hashlib, io, struct, sys, zipfile
 from cryptography.hazmat.primitives import hashes, serialization
@@ -14,6 +14,8 @@ from cryptography.hazmat.primitives.asymmetric import padding
 from cryptography import x509
 
 orig, html_path, key_path, cert_path, out = sys.argv[1:6]
+NOVA_VERSAO = sys.argv[6] if len(sys.argv) > 6 else '1.7.8'   # mesmo tamanho de '1.7.7'
+NOVO_CODIGO = int(sys.argv[7]) if len(sys.argv) > 7 else 16
 
 # ---------- 1-2. conteúdo novo ----------
 zin = zipfile.ZipFile(orig)
@@ -25,10 +27,11 @@ for info in zin.infolist():
     if info.filename == 'assets/www/index.html':
         data = open(html_path, 'rb').read()
     if info.filename == 'AndroidManifest.xml':
-        a, b = '1.7.7'.encode('utf-16-le'), '1.7.8'.encode('utf-16-le')
+        assert len(NOVA_VERSAO) == 5
+        a, b = '1.7.7'.encode('utf-16-le'), NOVA_VERSAO.encode('utf-16-le')
         assert data.count(a) == 1
         data = data.replace(a, b)
-        vc_old, vc_new = bytes([8, 0, 0, 0x10, 15, 0, 0, 0]), bytes([8, 0, 0, 0x10, 16, 0, 0, 0])
+        vc_old, vc_new = bytes([8, 0, 0, 0x10, 15, 0, 0, 0]), bytes([8, 0, 0, 0x10, NOVO_CODIGO, 0, 0, 0])
         assert data.count(vc_old) == 1
         data = data.replace(vc_old, vc_new)
     entradas.append((info.filename, info.compress_type, data))
