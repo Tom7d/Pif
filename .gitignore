@@ -1,0 +1,14 @@
+node_modules/
+online/dist/
+servidor/.wrangler/
+app/android/.gradle/
+app/android/app/build/
+app/android/build/
+app/android/app/src/main/assets/www/index.html
+app/android/local.properties
+saida/
+*.keystore
+*.jks
+*.p12
+*.pem
+.env

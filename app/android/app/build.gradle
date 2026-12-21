@@ -1,0 +1,45 @@
+// App Android do Pif da Mesa.
+// A assinatura (chave) vem dos segredos do GitHub, nunca do código:
+//   PIF_KEYSTORE_FILE, PIF_KEYSTORE_PASSWORD, PIF_KEY_ALIAS, PIF_KEY_PASSWORD
+plugins {
+    id 'com.android.application'
+}
+
+def env = System.getenv()
+def temChave = env.PIF_KEYSTORE_FILE && new File(env.PIF_KEYSTORE_FILE).exists()
+
+android {
+    namespace 'com.tom7d.pifdamesa'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.tom7d.pifdamesa'
+        minSdk 26
+        targetSdk 35
+        versionCode((env.PIF_VERSAO_CODIGO ?: '200') as int)
+        versionName(env.PIF_VERSAO ?: '2.0.0')
+    }
+
+    signingConfigs {
+        release {
+            if (temChave) {
+                storeFile file(env.PIF_KEYSTORE_FILE)
+                storePassword env.PIF_KEYSTORE_PASSWORD
+                keyAlias env.PIF_KEY_ALIAS
+                keyPassword env.PIF_KEY_PASSWORD
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig temChave ? signingConfigs.release : null
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

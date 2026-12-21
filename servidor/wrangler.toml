@@ -1,0 +1,19 @@
+# Servidor da mesa pela internet do Pif da Mesa (Cloudflare Workers, plano grátis).
+name = "pif-da-mesa"
+main = "src/index.ts"
+compatibility_date = "2025-09-01"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "SALAS"
+class_name = "Sala"
+
+# Plano grátis: Durable Objects com SQLite.
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Sala"]
+
+# A página da mesa para quem joga pelo navegador (sem o app).
+[assets]
+directory = "../online/dist"
+binding = "ASSETS"

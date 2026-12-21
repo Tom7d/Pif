@@ -1,0 +1,22 @@
+{
+  "name": "pif-da-mesa",
+  "version": "2.0.0",
+  "description": "Pif da Mesa: regras da mesa, testes, servidor e app",
+  "scripts": {
+    "test": "node --experimental-strip-types --no-warnings --test testes/mesa.test.ts",
+    "simular": "node --experimental-strip-types --no-warnings testes/servidor-simulado.ts"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Tom7D/pif.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Tom7D/pif/issues"
+  },
+  "homepage": "https://github.com/Tom7D/pif#readme",
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3"
+  },
+  "private": true
+}

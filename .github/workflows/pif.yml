@@ -1,0 +1,171 @@
+# Pif da Mesa: testa as regras, publica o servidor (Cloudflare) e gera o app (APK e AAB).
+# Roda sozinho a cada mudança no GitHub. Também dá para rodar na mão: Actions → "Pif da Mesa" → Run workflow.
+#
+# Segredos (Settings → Secrets and variables → Actions → New repository secret):
+#   PIF_KEYSTORE_BASE64, PIF_KEYSTORE_PASSWORD, PIF_KEY_ALIAS, PIF_KEY_PASSWORD  → chave do app (sempre a mesma)
+#   CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID                                → servidor da mesa pela internet
+name: Pif da Mesa
+
+on:
+  push:
+    branches: [main, 'v2-*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pif-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  VERSAO: 2.0.${{ github.run_number }}
+  WRANGLER_SEND_METRICS: 'false'
+
+jobs:
+  testes:
+    name: Testar as regras e o servidor
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Regras da mesa (partida simulada)
+        run: npm test
+      - name: Preparar servidor e tela
+        run: |
+          npm ci --prefix online
+          npm run build --prefix online
+          npm ci --prefix servidor
+      - name: Partida completa contra o servidor (vários jogadores simulados)
+        run: |
+          cd servidor
+          npx wrangler dev --port 8787 --ip 127.0.0.1 > ../wrangler.log 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:8787/api/saude && break; sleep 2; done
+          cd ..
+          SERVIDOR=http://127.0.0.1:8787 MAOS=10 node --experimental-strip-types --no-warnings testes/servidor-simulado.ts
+      - name: Mostrar o registro do servidor (se falhou)
+        if: failure()
+        run: tail -100 wrangler.log || true
+
+  servidor:
+    name: Publicar o servidor no Cloudflare
+    needs: testes
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      url: ${{ steps.publicar.outputs.url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Publicar
+        id: publicar
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::warning::Sem CLOUDFLARE_API_TOKEN/CLOUDFLARE_ACCOUNT_ID nos segredos: o servidor não foi publicado. Veja o LEIA-ME (passo 2)."
+            exit 0
+          fi
+          npm ci --prefix online
+          npm run build --prefix online
+          npm ci --prefix servidor
+          cd servidor
+          npx wrangler deploy 2>&1 | tee ../deploy.log
+          url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' ../deploy.log | head -1)
+          echo "Servidor: $url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          curl -sf "$url/api/saude"
+
+  app:
+    name: Gerar o app (APK e AAB)
+    needs: [testes, servidor]
+    if: always() && needs.testes.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Montar a página do app
+        env:
+          SERVIDOR_URL: ${{ needs.servidor.outputs.url || vars.SERVIDOR_URL }}
+        run: |
+          if [ -z "$SERVIDOR_URL" ]; then echo "::warning::Sem endereço do servidor: a mesa pela internet vai avisar que não está configurada."; fi
+          npm ci --prefix online
+          npm run build --prefix online
+          python3 app/montar-pagina.py "$VERSAO"
+
+      - name: Chave de assinatura
+        id: chave
+        env:
+          PIF_KEYSTORE_BASE64: ${{ secrets.PIF_KEYSTORE_BASE64 }}
+          PIF_KEYSTORE_PASSWORD: ${{ secrets.PIF_KEYSTORE_PASSWORD }}
+          PIF_KEY_ALIAS: ${{ secrets.PIF_KEY_ALIAS }}
+          PIF_KEY_PASSWORD: ${{ secrets.PIF_KEY_PASSWORD }}
+        run: |
+          if [ -n "$PIF_KEYSTORE_BASE64" ]; then
+            echo "$PIF_KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/pif.keystore"
+            {
+              echo "PIF_KEYSTORE_FILE=$RUNNER_TEMP/pif.keystore"
+              echo "PIF_KEYSTORE_PASSWORD=$PIF_KEYSTORE_PASSWORD"
+              echo "PIF_KEY_ALIAS=$PIF_KEY_ALIAS"
+              echo "PIF_KEY_PASSWORD=${PIF_KEY_PASSWORD:-$PIF_KEYSTORE_PASSWORD}"
+            } >> "$GITHUB_ENV"
+            echo "oficial=sim" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Sem a chave do app nos segredos: este APK é SÓ PARA TESTE (chave temporária, não atualiza por cima). Veja o LEIA-ME (passo 1)."
+            senha=$(openssl rand -hex 16)
+            keytool -genkeypair -keystore "$RUNNER_TEMP/teste.keystore" -storetype PKCS12 -alias teste -keyalg RSA -keysize 2048 -validity 30 \
+              -dname "CN=Teste" -storepass "$senha" -keypass "$senha" -noprompt
+            {
+              echo "PIF_KEYSTORE_FILE=$RUNNER_TEMP/teste.keystore"
+              echo "PIF_KEYSTORE_PASSWORD=$senha"
+              echo "PIF_KEY_ALIAS=teste"
+              echo "PIF_KEY_PASSWORD=$senha"
+            } >> "$GITHUB_ENV"
+            echo "oficial=nao" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Compilar (release)
+        working-directory: app/android
+        env:
+          PIF_VERSAO: ${{ env.VERSAO }}
+        run: |
+          export PIF_VERSAO_CODIGO=$((200 + ${{ github.run_number }}))
+          gradle assembleRelease bundleRelease --no-daemon
+          mkdir -p ../../saida
+          cp app/build/outputs/apk/release/app-release.apk "../../saida/PifDaMesa-$VERSAO.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "../../saida/PifDaMesa-$VERSAO.aab"
+          ls -la ../../saida
+
+      - name: Guardar o APK e o AAB (Artifacts)
+        uses: actions/upload-artifact@v4
+        with:
+          name: PifDaMesa-${{ env.VERSAO }}${{ steps.chave.outputs.oficial == 'nao' && '-SO-TESTE' || '' }}
+          path: saida/*
+
+      - name: Publicar em Releases
+        if: github.ref == 'refs/heads/main' && steps.chave.outputs.oficial == 'sim'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SERVIDOR_URL: ${{ needs.servidor.outputs.url || vars.SERVIDOR_URL }}
+        run: |
+          notas="Pif da Mesa $VERSAO
+
+          - Baixe o arquivo **PifDaMesa-$VERSAO.apk** pelo celular e instale.
+          - O .aab é só para a Play Store (não instala direto).
+          - Mesa pela internet: ${SERVIDOR_URL:-servidor ainda não configurado}"
+          gh release create "v$VERSAO" saida/* --title "Pif da Mesa $VERSAO" --notes "$notas" --latest
