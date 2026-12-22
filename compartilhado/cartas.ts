@@ -130,11 +130,8 @@ export function melhorDescarte(mao: Carta[], proibida?: string): Carta {
 const ordemSeq = (g: Carta[], c: Carta) => (c.valor === 1 && g.some((x) => x.valor === 13) ? 14 : c.valor)
 
 /** Organiza a mão: jogos prontos primeiro, depois pares que quase viram jogo, depois as soltas. */
-export function organizar(mao: Carta[], modo: 'jogos' | 'naipe' | 'numero'): Carta[] {
-  const ordemNaipe: Record<Naipe, number> = { E: 0, C: 1, P: 2, O: 3 }
-  const porNaipe = (l: Carta[]) => [...l].sort((a, b) => ordemNaipe[a.naipe] - ordemNaipe[b.naipe] || a.valor - b.valor)
-  if (modo === 'naipe') return porNaipe(mao)
-  if (modo === 'numero') return [...mao].sort((a, b) => a.valor - b.valor || ordemNaipe[a.naipe] - ordemNaipe[b.naipe])
+/** Os jogos de 3 cartas já prontos na mão (o máximo possível, sem repetir carta). */
+export function jogosFormados(mao: Carta[]): Carta[][] {
   let melhor: Carta[][] = []
   const busca = (resto: Carta[], achados: Carta[][]) => {
     if (achados.length > melhor.length) melhor = achados
@@ -142,9 +139,19 @@ export function organizar(mao: Carta[], modo: 'jogos' | 'naipe' | 'numero'): Car
     for (let a = 0; a < resto.length; a += 1) for (let b = a + 1; b < resto.length; b += 1) for (let c = b + 1; c < resto.length; c += 1) {
       const t = [resto[a], resto[b], resto[c]]
       if (ehJogo(t)) busca(resto.filter((_, i) => i > a && i !== b && i !== c), [...achados, t])
+      if (melhor.length === 3) return
     }
   }
   busca(mao, [])
+  return melhor
+}
+
+export function organizar(mao: Carta[], modo: 'jogos' | 'naipe' | 'numero'): Carta[] {
+  const ordemNaipe: Record<Naipe, number> = { E: 0, C: 1, P: 2, O: 3 }
+  const porNaipe = (l: Carta[]) => [...l].sort((a, b) => ordemNaipe[a.naipe] - ordemNaipe[b.naipe] || a.valor - b.valor)
+  if (modo === 'naipe') return porNaipe(mao)
+  if (modo === 'numero') return [...mao].sort((a, b) => a.valor - b.valor || ordemNaipe[a.naipe] - ordemNaipe[b.naipe])
+  const melhor = jogosFormados(mao)
   const usadas = new Set(melhor.flat().map((c) => c.id))
   let soltas = porNaipe(mao.filter((c) => !usadas.has(c.id)))
   const pares: Carta[] = []

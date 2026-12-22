@@ -1,7 +1,8 @@
 // Monta a tela da mesa pela internet num arquivo só (dist/online.js) e a página para o navegador (dist/index.html).
 // SERVIDOR_URL = endereço do servidor (ex.: https://pif-da-mesa.seunome.workers.dev). Vazio = mesmo endereço da página.
 import { build } from 'esbuild'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import qrcode from 'qrcode-generator'
 
 const servidor = (process.env.SERVIDOR_URL ?? '').trim().replace(/\/$/, '')
 mkdirSync('dist', { recursive: true })
@@ -26,4 +27,10 @@ writeFileSync('dist/index.html', `<!doctype html>
 <style>html,body{margin:0;background:#1b402d}</style>
 </head><body><script>window.PIF_SOZINHA=true</script><script src="online.js"></script></body></html>
 `)
+// Página de download (/baixar) com o QR code já desenhado.
+const qr = qrcode(0, 'M')
+qr.addData('https://pif-da-mesa.tom7d.workers.dev/baixar')
+qr.make()
+mkdirSync('dist/baixar', { recursive: true })
+writeFileSync('dist/baixar/index.html', readFileSync('baixar.html', 'utf8').replace('__QR__', qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true })))
 console.log('ok: dist/online.js', servidor ? `(servidor ${servidor})` : '(servidor = endereço da página)')

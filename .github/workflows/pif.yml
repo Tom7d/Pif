@@ -167,6 +167,8 @@ jobs:
           mkdir -p ../../saida
           cp app/build/outputs/apk/release/app-release.apk "../../saida/PifDaMesa-$VERSAO.apk"
           cp app/build/outputs/bundle/release/app-release.aab "../../saida/PifDaMesa-$VERSAO.aab"
+          # Nome fixo também, para o link da página de download sempre baixar a versão mais nova.
+          cp app/build/outputs/apk/release/app-release.apk "../../saida/PifDaMesa.apk"
           ls -la ../../saida
 
       - name: Conferir o APK (pacote, só internet, Android alvo, página nova)
@@ -203,7 +205,8 @@ jobs:
         run: |
           notas="Pif da Mesa $VERSAO
 
-          - Baixe o arquivo **PifDaMesa-$VERSAO.apk** pelo celular e instale.
+          - Baixe o arquivo **PifDaMesa.apk** (ou PifDaMesa-$VERSAO.apk) pelo celular e instale.
+          - Passo a passo: https://pif-da-mesa.tom7d.workers.dev/baixar
           - O .aab é só para a Play Store (não instala direto).
           - Mesa pela internet: ${SERVIDOR_URL:-servidor ainda não configurado}"
           # Se rodar de novo a mesma versão, só troca os arquivos.

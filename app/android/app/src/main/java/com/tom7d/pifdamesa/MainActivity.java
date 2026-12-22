@@ -224,7 +224,18 @@ public class MainActivity extends Activity {
             // O voltar do celular volta uma tela dentro do app (fecha janela, menu, mesa pela internet...).
             // Só pergunta se quer sair quando já está na tela inicial.
             webView.evaluateJavascript("(function(){try{return window.pifVoltar?window.pifVoltar():''}catch(e){return ''}})()", resultado -> {
-                if ("\"ok\"".equals(resultado)) return;
+                String r = "";
+                try { r = new org.json.JSONArray("[" + resultado + "]").optString(0, ""); } catch (Exception erro) { /* resposta vazia */ }
+                if ("ok".equals(r)) return;
+                // Sair de uma tela: sempre pergunta antes.
+                if (r.startsWith("perguntar|")) {
+                    new AlertDialog.Builder(this)
+                        .setMessage(r.substring("perguntar|".length))
+                        .setPositiveButton("Sim", (d, w) -> webView.evaluateJavascript("window.pifVoltarSim&&window.pifVoltarSim()", null))
+                        .setNegativeButton("Não", null)
+                        .show();
+                    return;
+                }
                 if (webView.canGoBack()) {
                     webView.goBack();
                     return;

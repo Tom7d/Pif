@@ -41,7 +41,7 @@ async function api<T>(caminho: string, corpo?: unknown): Promise<T> {
 }
 
 export const criarMesa = (dados: { nome?: string; pin?: string; opcoes?: Record<string, number | boolean> }) => api<{ codigo: string }>('/api/mesas', dados)
-export const infoMesa = (codigo: string) => api<{ existe: boolean; nome?: string; temPin?: boolean; encerrada?: boolean; jogadores?: { nome: string; avatar: string }[] }>(`/api/mesas/${encodeURIComponent(codigo)}`)
+export const infoMesa = (codigo: string) => api<{ existe: boolean; nome?: string; temPin?: boolean; encerrada?: boolean; emJogo?: boolean; opcoes?: { tempoJogada: number; dicas: boolean; jogos?: boolean }; jogadores?: { nome: string; avatar: string }[] }>(`/api/mesas/${encodeURIComponent(codigo)}`)
 
 export type Estado = 'conectando' | 'conectado' | 'caiu' | 'erro'
 
@@ -51,6 +51,8 @@ export type Ouvintes = {
   erro: (msg: string, fatal: boolean) => void
   reacao: (de: string, r: string) => void
   precisaNome?: () => void
+  /** Treino: o robô professor explica uma jogada. */
+  professor?: (texto: string) => void
 }
 
 /** Abre a conexão e mantém ligada até `fechar()`. */

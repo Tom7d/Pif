@@ -1,6 +1,6 @@
 // Regras da mesa pela internet. Roda no servidor (Cloudflare): ele embaralha, dá as cartas,
-// controla a vez, confere cada jogada e a batida, e calcula quem paga quem.
-// O app só ANOTA valores: nada aqui cobra ou paga dinheiro.
+// controla a vez, confere cada jogada e a batida, e conta as fichas de cada um.
+// Tudo é em FICHAS: o app não mostra nem movimenta dinheiro.
 //
 // Regras da casa (combinadas com o Tom, dez/2026):
 // - 2 baralhos. Só bate com 3 jogos de 3 cartas. Qualquer um bate com o descarte de qualquer jogador
@@ -98,8 +98,9 @@ export type Rodada = {
 
 export type Ajuste = { jogadorId: string; centavos: Centavos; motivo: string; origem: 'foto' | 'manual'; em: number }
 
-export type Opcoes = { tempoJogada: number; tempoDecisao: number; tempoEscuro: number; tempoBater: number; dicas: boolean }
-export const OPCOES_PADRAO: Opcoes = { tempoJogada: 40, tempoDecisao: 30, tempoEscuro: 12, tempoBater: 5, dicas: true }
+/** dicas: avisa batida e arruma as cartas. jogos: destaca os jogos já formados na mão (só vale com dicas). */
+export type Opcoes = { tempoJogada: number; tempoDecisao: number; tempoEscuro: number; tempoBater: number; dicas: boolean; jogos: boolean }
+export const OPCOES_PADRAO: Opcoes = { tempoJogada: 40, tempoDecisao: 30, tempoEscuro: 12, tempoBater: 5, dicas: true, jogos: true }
 
 export type Mesa = {
   versao: 1
@@ -159,12 +160,17 @@ export class ErroMesa extends Error {}
 const falha = (msg: string): never => { throw new ErroMesa(msg) }
 
 export const AVATARES = ['🙂', '😎', '🤠', '🦊', '🐯', '🐸', '🦁', '🐼', '👑', '🔥', '🍀', '🎩', '🦄', '🐙', '🌵', '⚡']
-export const VALOR_MAXIMO: Centavos = 100_000_000 // R$ 1.000.000,00
+export const VALOR_MAXIMO: Centavos = 100_000_000 // 1.000.000 fichas
 const MAX_JOGADORES = 10
 const MAX_LOG = 120
 const AUSENTE_MS = 30_000
 
-export const reais = (c: Centavos) => `R$ ${(c / 100).toFixed(2).replace('.', ',')}`
+/** Valores aparecem em FICHAS (nunca em dinheiro). Por dentro continua em centésimos: 100 = 1 ficha. */
+export function fichas(c: Centavos) {
+  const v = Math.round(c) / 100
+  const txt = Math.abs(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 })
+  return `${v < 0 ? '-' : ''}${txt} ${Math.abs(v) === 1 ? 'ficha' : 'fichas'}`
+}
 
 function novoId(): string {
   const b = crypto.getRandomValues(new Uint8Array(6))
@@ -206,6 +212,7 @@ function ajustarOpcoes(o: Opcoes): Opcoes {
     tempoEscuro: faixa(o.tempoEscuro, 5, 30, OPCOES_PADRAO.tempoEscuro),
     tempoBater: faixa(o.tempoBater, 3, 15, OPCOES_PADRAO.tempoBater),
     dicas: o.dicas !== false,
+    jogos: o.jogos !== false,
   }
 }
 
@@ -229,7 +236,7 @@ export function entrar(m: Mesa, dados: { nome: string; avatar?: string; tokenHas
   if (pend >= 0) {
     const p = m.saldosPendentes.splice(pend, 1)[0]
     m.ajustes.push({ jogadorId: j.id, centavos: p.centavos, motivo: 'Saldo da mesa anterior (foto)', origem: 'foto', em: agora })
-    anotar(m, agora, `${nome} começa com o saldo da mesa anterior: ${reais(p.centavos)}.`)
+    anotar(m, agora, `${nome} começa com o saldo da mesa anterior: ${fichas(p.centavos)}.`)
   }
   return j.id
 }
@@ -350,7 +357,7 @@ function definirValor(m: Mesa, mao: Mao, centavos: number, agora: number) {
   mao.valorInicial = centavos
   mao.valor = centavos
   m.ultimoValor = centavos
-  anotar(m, agora, `${nomeDe(m, mao.abreId)} pôs o jogo para ${reais(centavos)}.`)
+  anotar(m, agora, `${nomeDe(m, mao.abreId)} pôs o jogo para ${fichas(centavos)}.`)
   if (podeEscuro(mao).length) {
     mao.fase = 'escuro'
     mao.prazo = agora + m.opcoes.tempoEscuro * 1000
@@ -361,7 +368,7 @@ function comprarEscuro(m: Mesa, mao: Mao, id: string, agora: number): Evento[] {
   if (mao.valor * 2 > VALOR_MAXIMO) falha('Passaria do valor máximo da mesa.')
   mao.compradorId = id
   mao.valor *= 2
-  anotar(m, agora, `🌑 ${nomeDe(m, id)} comprou no escuro: o jogo vai para ${reais(mao.valor)}. ${nomeDe(m, id)} joga primeiro.`)
+  anotar(m, agora, `🌑 ${nomeDe(m, id)} comprou no escuro: o jogo vai para ${fichas(mao.valor)}. ${nomeDe(m, id)} joga primeiro.`)
   distribuir(m, mao, agora)
   return [{ tipo: 'comprou-escuro', jogadorId: id, valor: mao.valor }]
 }
@@ -412,7 +419,7 @@ function comecarJogo(m: Mesa, mao: Mao, agora: number): Evento[] {
   mao.prazo = prazoDaVez(m, mao, agora)
   // As cartas de quem ficou fora voltam para o fundo do monte.
   for (const id of mao.participantes) if (!jogando.includes(id)) { mao.monte.push(...(mao.maos[id] ?? [])); delete mao.maos[id] }
-  anotar(m, agora, `Valendo ${reais(mao.valor)} com ${jogando.length} jogadores. ${nomeDe(m, mao.ordem[0])} começa.`)
+  anotar(m, agora, `Valendo ${fichas(mao.valor)} com ${jogando.length} jogadores. ${nomeDe(m, mao.ordem[0])} começa.`)
   return [{ tipo: 'sua-vez', jogadorId: mao.ordem[0] }]
 }
 
@@ -459,7 +466,7 @@ function terminar(m: Mesa, mao: Mao, agora: number, vencedor: string, via: 'prop
     jogadores: jogando, fora: mao.participantes.filter((id) => mao.decisoes[id] === 'fora'), multas, vencedorId: vencedor, via, pagamentos: pag, em: agora,
   })
   const como = via === 'lixo' && carta ? ` com o ${nomeCarta(carta)} do lixo` : via === 'sozinho' ? ' (ficou sozinho na mão)' : ''
-  mao.motivoFim = `${nomeDe(m, vencedor)} bateu${como} e leva ${reais(total)}.`
+  mao.motivoFim = `${nomeDe(m, vencedor)} bateu${como} e leva ${fichas(total)}.`
   anotar(m, agora, `🏆 Mão ${mao.numero}: ${mao.motivoFim}`)
   passarAbertura(m, mao)
   return [{ tipo: 'bateu', jogadorId: vencedor, via: via === 'lixo' ? 'lixo' : 'propria', ganho: total }]
@@ -672,7 +679,7 @@ export function acao(m: Mesa, quem: string, a: Acao, agora: number, aleatorio: (
           h.valor *= 2
           h.dobrouId = quem
           h.decisoes[quem] = 'jogar'
-          anotar(m, agora, `✌️ ${eu.nome} dobrou: o jogo vai para ${reais(h.valor)}.`)
+          anotar(m, agora, `✌️ ${eu.nome} dobrou: o jogo vai para ${fichas(h.valor)}.`)
           abrirDecisoes(m, h, agora)
           return (h.fase as Fase) === 'jogo' ? [{ tipo: 'dobrou', jogadorId: quem, valor: h.valor }, { tipo: 'sua-vez', jogadorId: h.ordem[0] }] : [{ tipo: 'dobrou', jogadorId: quem, valor: h.valor }]
         }
@@ -684,7 +691,7 @@ export function acao(m: Mesa, quem: string, a: Acao, agora: number, aleatorio: (
       so(a.tipo !== 'dobrar', 'Só o jogador logo depois de quem abriu pode dobrar, e só antes dos outros decidirem.')
       so(!h.decisoes[quem], quem === h.compradorId ? 'Quem comprou no escuro tem que jogar.' : quem === h.dobrouId ? 'Quem dobrou tem que jogar.' : quem === h.abreId ? 'Quem abre joga a mão (só pode sair se o valor subir).' : 'Você já decidiu.')
       h.decisoes[quem] = a.tipo === 'jogar' ? 'jogar' : 'fora'
-      if (a.tipo === 'fora') anotar(m, agora, quem === h.abreId ? `${eu.nome} saiu e perde ${reais(h.valorInicial ?? 0)} (o valor que ele pôs) para quem bater.` : `${eu.nome} ficou fora desta mão.`)
+      if (a.tipo === 'fora') anotar(m, agora, quem === h.abreId ? `${eu.nome} saiu e perde ${fichas(h.valorInicial ?? 0)} (o valor que ele pôs) para quem bater.` : `${eu.nome} ficou fora desta mão.`)
       if (!faltamDecidir(h).length) return comecarJogo(m, h, agora)
       return []
     }
@@ -778,7 +785,9 @@ export function acao(m: Mesa, quem: string, a: Acao, agora: number, aleatorio: (
       so(anfitriao, 'Só o anfitrião muda as opções.')
       so(Boolean(a.opcoes) && typeof a.opcoes === 'object', 'Opções inválidas.')
       if (a.opcoes.dicas !== undefined && a.opcoes.dicas !== m.opcoes.dicas) so(!mao || mao.fase === 'fim', 'Dá para trocar as dicas só entre uma mão e outra.')
+      const jogosAntes = m.opcoes.jogos !== false
       m.opcoes = ajustarOpcoes({ ...m.opcoes, ...a.opcoes })
+      if (a.opcoes.jogos !== undefined && m.opcoes.jogos !== jogosAntes) anotar(m, agora, a.opcoes.jogos ? '🃏 Jogos formados destacados na mão.' : '🃏 Jogos formados sem destaque (só as cartas).')
       if (a.opcoes.dicas !== undefined) anotar(m, agora, m.opcoes.dicas ? '💡 O anfitrião ligou as dicas.' : '🙈 O anfitrião desligou as dicas: jogo limpo, com blefe.')
       return []
     }

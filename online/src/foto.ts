@@ -18,7 +18,9 @@ export type Resumo = {
 
 const b64 = (t: string) => { const b = new TextEncoder().encode(t); let s = ''; for (const x of b) s += String.fromCharCode(x); return btoa(s) }
 const deB64 = (t: string) => { const s = atob(t); const b = new Uint8Array(s.length); for (let i = 0; i < s.length; i += 1) b[i] = s.charCodeAt(i); return new TextDecoder().decode(b) }
-export const dinheiro = (c: number) => `${c < 0 ? '-' : ''}R$ ${(Math.abs(c) / 100).toFixed(2).replace('.', ',')}`
+/** Mostra o valor em fichas (100 = 1 ficha). O nome antigo "dinheiro" ficou só no código. */
+import { fichas as dinheiro } from '../../compartilhado/mesa.ts'
+export { dinheiro }
 
 export function textoQr(r: Resumo) {
   const dados: DadosFoto = { v: 1, n: r.nome.slice(0, 40), d: new Date(r.data).toISOString(), c: r.codigo, j: r.saldos.slice(0, 20).map((s) => [s.nome.slice(0, 24), s.centavos, s.avatar]) }
@@ -30,7 +32,7 @@ export function gerarImagem(r: Resumo): string {
   const L = 1080
   const linhas = r.saldos.length
   const curiosidades = [
-    r.maiorMao && `💰 Maior mão: ${r.maiorMao.nome} levou ${dinheiro(r.maiorMao.centavos)}`,
+    r.maiorMao && `🪙 Maior mão: ${r.maiorMao.nome} levou ${dinheiro(r.maiorMao.centavos)}`,
     r.maisBateu && `🏆 Mais bateu: ${r.maisBateu.nome} (${r.maisBateu.vezes}x)`,
     r.maisComprouEscuro && `🌑 Mais comprou no escuro: ${r.maisComprouEscuro.nome} (${r.maisComprouEscuro.vezes}x)`,
   ].filter(Boolean) as string[]

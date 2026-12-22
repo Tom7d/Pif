@@ -404,3 +404,22 @@ test('sala sem dicas: castigado bate com carta do monte; o app não bate sozinho
   assert.equal(h.vencedorId, a)
   assert.deepEqual(conferir(m), [])
 })
+
+test('jogos formados: acha trinca e sequência sem repetir carta', async () => {
+  const { jogosFormados } = await import('../compartilhado/cartas.ts')
+  const c = (id: string, valor: number, naipe: 'E' | 'C' | 'O' | 'P') => ({ id, valor, naipe })
+  const mao = [c('a', 7, 'C'), c('b', 7, 'E'), c('c', 7, 'P'), c('d', 4, 'O'), c('e', 5, 'O'), c('f', 6, 'O'), c('g', 13, 'E'), c('h', 2, 'C'), c('i', 9, 'P')]
+  const g = jogosFormados(mao)
+  assert.equal(g.length, 2)
+  assert.equal(new Set(g.flat().map((x) => x.id)).size, 6)
+  assert.equal(jogosFormados([c('x', 1, 'E'), c('y', 12, 'E'), c('z', 13, 'E')]).length, 1, 'Q-K-A vale')
+  assert.equal(jogosFormados([c('x', 1, 'E'), c('y', 2, 'E'), c('z', 13, 'E')]).length, 0, 'K-A-2 não vale')
+})
+
+test('fichas: mostra em fichas, nunca em dinheiro', async () => {
+  const { fichas } = await import('../compartilhado/mesa.ts')
+  assert.equal(fichas(100), '1 ficha')
+  assert.equal(fichas(1000), '10 fichas')
+  assert.equal(fichas(-250), '-2,5 fichas')
+  assert.ok(!fichas(123456).includes('R$'))
+})

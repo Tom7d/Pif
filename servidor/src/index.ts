@@ -51,7 +51,7 @@ export default {
     if (url.pathname === '/api/saude') return json({ ok: true, servico: 'pif-da-mesa', versao: 2 })
 
     if (url.pathname === '/api/mesas' && req.method === 'POST') {
-      let corpo: { nome?: string; pin?: string; opcoes?: Record<string, number> } = {}
+      let corpo: { nome?: string; pin?: string; opcoes?: Record<string, number | boolean> } = {}
       try { corpo = await req.json() } catch { /* sem corpo */ }
       if (corpo.pin && !/^\d{4}$/.test(String(corpo.pin))) return json({ erro: 'O PIN precisa ter 4 números.' }, 400)
       for (let tentativa = 0; tentativa < 12; tentativa += 1) {
@@ -108,7 +108,7 @@ export class Sala extends DurableObject<Env> {
   }
 
   /** Cria a mesa neste código (se o código estiver livre). */
-  async criar(codigo: string, corpo: { nome?: string; pin?: string; opcoes?: Record<string, number> }) {
+  async criar(codigo: string, corpo: { nome?: string; pin?: string; opcoes?: Record<string, number | boolean> }) {
     if (this.mesa && !this.mesa.encerrada) return { ok: false }
     if (this.mesa?.encerrada && Date.now() - (this.mesa.encerradaEm ?? 0) < 24 * 3600_000) return { ok: false } // guarda o resumo por 1 dia
     const pinHash = corpo.pin ? await sha256(`${codigo}:${corpo.pin}`) : null
@@ -120,7 +120,7 @@ export class Sala extends DurableObject<Env> {
   async info() {
     const m = this.mesa
     if (!m) return { existe: false }
-    return { existe: true, codigo: m.codigo, nome: m.nome, temPin: Boolean(m.pinHash), encerrada: m.encerrada, jogadores: m.jogadores.filter((j) => !j.saiu).map((j) => ({ nome: j.nome, avatar: j.avatar })) }
+    return { existe: true, codigo: m.codigo, nome: m.nome, temPin: Boolean(m.pinHash), encerrada: m.encerrada, opcoes: m.opcoes, emJogo: Boolean(m.mao && m.mao.fase !== 'fim'), jogadores: m.jogadores.filter((j) => !j.saiu).map((j) => ({ nome: j.nome, avatar: j.avatar })) }
   }
 
   async fetch(req: Request): Promise<Response> {

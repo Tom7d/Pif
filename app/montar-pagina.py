@@ -31,10 +31,62 @@ dados = ler('app', 'web', 'dados-app.js')
 for parte in (online, foto, tema, dados):
     assert '</script' not in parte.lower(), 'script com </script> dentro'
 
+
+# ======================================================================
+# FICHAS no lugar de dinheiro (opção B, dez/2026): o app não mostra "R$" em lugar nenhum.
+# 1 real da versão antiga = 1 ficha. Só muda o que aparece; as contas são as mesmas.
+# ======================================================================
+import re
+FICHAS_JS = 'window.pifFichas'
+antes_fichas = s.count('R$')
+# formatadores de moeda (Intl ... BRL)
+s, n_intl = re.subn(r'new Intl\.NumberFormat\(`pt-BR`,\{style:`currency`,currency:`BRL`\}\)\.format\(', FICHAS_JS + '(', s)
+assert n_intl >= 4, n_intl
+# narrador: "Valendo 10 fichas" (antes tirava o R$ e falava "reais")
+s = s.replace(".replace(`R$`,``).trim()} reais`", "}`")
+# Or = e => `R$ 1,00`
+s = s.replace('var Or=e=>`R$ ${e.toFixed(2).replace(`.`,`,`)}`', 'var Or=e=>' + FICHAS_JS + '(e)')
+# textos com `R$ ${ algo .toFixed(2)}`  ->  `${pifFichas(algo)}`
+s, n_tpl = re.subn(r'R\$ \$\{(.+?)\.toFixed\(2\)\}', lambda m: '${' + FICHAS_JS + '(' + m.group(1) + ')}', s)
+# `... por R$ `+(valor).toFixed(2)
+s = s.replace('vai jogar por R$ `+((D=e.value)==null?0:D).toFixed(2)', 'vai jogar valendo `+' + FICHAS_JS + '((D=e.value)==null?0:D)')
+TROCAS_FICHAS = [
+    ('R$ 10.000.000,00', '10.000.000 fichas'),
+    ('Levou um pote de R$ 100 ou mais', 'Levou um pote de 100 fichas ou mais'),
+    ('`Saldo (R$)`', '`Saldo (fichas)`'), ('`Valor por jogador (R$)`', '`Valor por jogador (fichas)`'),
+    ('`Pote (R$)`', '`Pote (fichas)`'), ('`Valor (R$)`', '`Fichas`'),
+    ('children:`R$`', 'children:`🪙`'),
+    # palavras de aposta/dinheiro -> fichas
+    ('Não tem aposta aberta agora.', 'Não tem valor aberto agora.'),
+    ('A aposta máxima por jogador', 'O valor máximo por jogador'),
+    ('A aposta só pode ser dobrada', 'O valor só pode ser dobrado'),
+    ('pode dobrar a aposta', 'pode dobrar o valor'),
+    ('dobrou a aposta para', 'dobrou o valor para'),
+    ('Dinheiro que rodou', 'Fichas que rodaram'),
+    ('outras jogadas com dinheiro', 'outras jogadas com fichas'),
+    ('contra robôs ou sozinho, sem dinheiro.', 'contra robôs ou sozinho, só por diversão.'),
+    ('para jogar contra robôs sem dinheiro.', 'para jogar contra robôs, só por diversão.'),
+    ('Fichas de mentira e a aposta antes de cada mão', 'Fichas de mentira e o valor antes de cada mão'),
+    ('o app marca as rodadas e apostas', 'o app marca as rodadas e as fichas'),
+    ('Nenhuma dívida registrada.', 'Nenhuma ficha pendente.'),
+    ('Dívidas das noites encerradas que ainda não foram pagas.', 'Fichas das noites encerradas que ainda não foram acertadas.'),
+    ('O que ficou devendo de cada noite.', 'As fichas que ficaram pendentes de cada noite.'),
+    ('registre rodadas e acertos combinados pela mesa.', 'registre as rodadas e as fichas de cada um.'),
+]
+for a, b in TROCAS_FICHAS:
+    if a not in s:
+        print('FALHOU (fichas, não achei): %s' % a[:80]); sys.exit(1)
+    s = s.replace(a, b)
+sobrou = [m.start() for m in re.finditer(r'R\$', s)]
+if sobrou:
+    for i in sobrou[:5]: print('R$ que sobrou:', s[max(0, i - 80):i + 40].replace('\n', ' '))
+    sys.exit(1)
+print('fichas: %d "R$" trocados (%d formatadores, %d textos)' % (antes_fichas, n_intl, n_tpl))
+
 T = [
     # --- botão da mesa pela internet na tela inicial ---
-    ('(0,G.jsx)(`p`,{className:`gate-copy`,children:`Abra uma sala, convide os amigos e registre rodadas e acertos combinados pela mesa.`}),',
-     '(0,G.jsx)(`p`,{className:`gate-copy`,children:`Abra uma sala, convide os amigos e registre rodadas e acertos combinados pela mesa.`}),'
+    ('(0,G.jsx)(`p`,{className:`gate-copy`,children:`Abra uma sala, convide os amigos e registre as rodadas e as fichas de cada um.`}),',
+     '(0,G.jsx)(`p`,{className:`gate-copy`,children:`Abra uma sala, convide os amigos e registre as rodadas e as fichas de cada um.`}),'
      '(0,G.jsx)(`button`,{type:`button`,className:`button button-primary`,style:{width:`100%`,margin:`4px 0 14px`,padding:`14px`,fontSize:`17px`},'
      'onClick:()=>{window.PifOnline&&window.PifOnline.abrir()},children:`🌐 Jogar pela internet (cada um na sua rede)`}),'),
 

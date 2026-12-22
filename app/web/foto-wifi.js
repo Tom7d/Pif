@@ -3,7 +3,7 @@
 // 1. A foto do resultado (a imagem que o app gera no fim) ganha um QR code no rodapé com os saldos.
 //    O QR aguenta a foto ser mandada pelo WhatsApp (que diminui e comprime a imagem).
 // 2. Na mesa nova, o anfitrião toca em "📷 Saldos da foto", escolhe a foto e o app lança um acerto
-//    para cada jogador com o saldo que ele tinha. Só registra os valores: não cobra nem paga nada.
+//    para cada jogador com o saldo que ele tinha. Só registra as fichas.
 (function () {
   var PREFIXO = 'PIFDAMESA1:'
 
@@ -18,7 +18,7 @@
     return new TextDecoder().decode(bytes)
   }
   function normal(nome) { return String(nome || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '') }
-  function dinheiro(centavos) { return (centavos < 0 ? '-' : '') + 'R$ ' + (Math.abs(centavos) / 100).toFixed(2).replace('.', ',') }
+  function dinheiro(centavos) { return window.pifFichas ? window.pifFichas(centavos / 100) : (centavos / 100) + ' fichas' }
   function diaMes(iso) { var d = new Date(iso); return isNaN(d) ? '' : String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0') }
   function etiqueta(texto) { var h = 0; for (var i = 0; i < texto.length; i++) h = (h * 31 + texto.charCodeAt(i)) >>> 0; return h.toString(36).slice(0, 5) }
 

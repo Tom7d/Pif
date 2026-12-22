@@ -1,15 +1,18 @@
 // Mesa pela internet do Pif da Mesa: tela que abre por cima do app (ou sozinha no navegador).
 import { render } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
-import { bateCom, descarteParaBater, nomeCarta, organizar, SIMBOLO, nomeValor, vermelha, type Carta } from '../../compartilhado/cartas.ts'
+import { bateCom, descarteParaBater, jogosFormados, nomeCarta, organizar, SIMBOLO, nomeValor, vermelha, type Carta } from '../../compartilhado/cartas.ts'
 import type { Acao, Evento, Visao } from '../../compartilhado/mesa.ts'
 import { AVATARES } from '../../compartilhado/mesa.ts'
 import { conectar, criarMesa, esquecer, infoMesa, mesasSalvas, normalizarCodigo, SERVIDOR, type Conexao, type Estado, type Ouvintes } from './conexao.ts'
 import { dinheiro, gerarImagem, jsQR, lerFoto, qrcode, salvarImagem, type Resumo } from './foto.ts'
 import { treinoLocal, type OpcoesTreino } from './treino.ts'
+import { iniciarVoltar } from './voltar.ts'
+import { Ajuda, BotaoAjuda, RegrasMesa, Tutorial, tutorialVisto, type Topico } from './ajuda.tsx'
 import { aplicar as aplicarTela, escolhaAtual, escolher, iniciarTela, mudar, ouvir, zoomAtual } from './tela.ts'
 
 iniciarTela()
+iniciarVoltar()
 
 /** Botões A- / A+ / Automático para o tamanho da letra e da tela. */
 export function TamanhoLetra() {
@@ -50,17 +53,18 @@ function bip(freq = 880, dur = 0.18) {
 // ====================================================================== cartas
 
 /** Carta com os cantos (número e naipe) e o naipe grande no meio. Figuras (J, Q, K) e o Ás ganham um desenho próprio. */
-function CartaV({ c, sel, nova, presa, pequena, onClick, entra, atraso }: { c: Carta; sel?: boolean; nova?: boolean; presa?: boolean; pequena?: boolean; onClick?: () => void; entra?: 'dar' | 'cair'; atraso?: number }) {
+function CartaV({ c, sel, nova, presa, pequena, onClick, entra, atraso, grupo, estilo }: { c: Carta; sel?: boolean; nova?: boolean; presa?: boolean; pequena?: boolean; onClick?: () => void; entra?: 'dar' | 'cair'; atraso?: number; grupo?: number; estilo?: Record<string, string> }) {
   const v = nomeValor(c.valor)
   const n = SIMBOLO[c.naipe]
   const figura = c.valor >= 11
   return (
-    <button type="button" data-carta={c.id} class={`po-carta ${vermelha(c) ? 'po-verm' : ''} ${sel ? 'po-sel' : ''} ${nova ? 'po-nova' : ''} ${pequena ? 'po-peq' : ''} ${entra ? `po-${entra}` : ''}`}
-      style={atraso ? { animationDelay: `${atraso}ms` } : undefined} onClick={onClick} aria-label={nomeCarta(c)} disabled={!onClick}>
+    <button type="button" data-carta={c.id} class={`po-carta ${vermelha(c) ? 'po-verm' : ''} ${sel ? 'po-sel' : ''} ${nova ? 'po-nova' : ''} ${pequena ? 'po-peq' : ''} ${entra ? `po-${entra}` : ''} ${grupo !== undefined ? `po-grupo po-g${grupo}` : ''}`}
+      style={{ ...(estilo ?? {}), ...(atraso ? { animationDelay: `${atraso}ms` } : {}) }} onClick={onClick} aria-label={nomeCarta(c)} disabled={!onClick}>
       <span class="po-canto"><b>{v}</b><i>{n}</i></span>
       <span class={`po-meio ${figura ? 'po-figura' : c.valor === 1 ? 'po-as' : ''}`}>{figura ? <><b>{v}</b><i>{n}</i></> : n}</span>
       <span class="po-canto po-baixo"><b>{v}</b><i>{n}</i></span>
       {presa && <span class="po-presa">do lixo</span>}
+      {grupo !== undefined && <span class="po-grupo-marca" aria-label={`jogo ${grupo + 1}`}>{grupo + 1}</span>}
     </button>
   )
 }
@@ -76,22 +80,29 @@ function Verso({ qtd, onClick, ativo }: { qtd: number; onClick?: () => void; ati
 // ====================================================================== início
 
 /** Escolha de dicas: o mesmo para a mesa pela internet e para o treino. */
-function EscolhaDicas({ dicas, mudar }: { dicas: boolean; mudar: (d: boolean) => void }) {
-  return (
-    <div class="po-campo">Tipo de jogo
+function EscolhaDicas({ dicas, mudar, jogos, mudarJogos }: { dicas: boolean; mudar: (d: boolean) => void; jogos: boolean; mudarJogos: (j: boolean) => void }) {
+  return (<>
+    <div class="po-campo"><span class="po-linha">Tipo de jogo <BotaoAjuda topico="blefe" /></span>
       <div class="po-modos">
         <button type="button" class={dicas ? 'po-on' : ''} onClick={() => mudar(true)}><b>💡 Com dicas</b><small>Avisa quando dá para bater e arruma as cartas por jogos.</small></button>
         <button type="button" class={!dicas ? 'po-on' : ''} onClick={() => mudar(false)}><b>🙈 Sem dicas (com blefe)</b><small>Jogo limpo: ninguém avisa nada. O botão de bater fica sempre lá; quem bater errado fica de castigo na mão e só bate com carta do monte.</small></button>
       </div>
     </div>
-  )
+    {dicas && (
+      <label class="po-check po-check-grande"><input type="checkbox" checked={jogos} onChange={(e) => mudarJogos((e.target as HTMLInputElement).checked)} />
+        <span><b>🃏 Destacar jogos formados</b><small>Marca na sua mão as trincas e sequências já prontas. Desligue para jogar só com as cartas.</small></span></label>
+    )}
+  </>)
 }
 
 function Inicio({ aoEntrar, aoTreinar, codigoInicial, fechar }: { aoEntrar: (codigo: string, entrada: { nome: string; avatar: string; pin?: string; espectador?: boolean }) => void; aoTreinar: (o: OpcoesTreino) => void; codigoInicial: string; fechar?: () => void }) {
   const [perfil, setPerfil] = useState(lerPerfil)
   const [aba, setAba] = useState<'entrar' | 'criar' | 'treino'>(codigoInicial ? 'entrar' : 'criar')
   const [dicas, setDicas] = useState(true)
+  const [jogos, setJogos] = useState(true)
+  const [professor, setProfessor] = useState(true)
   const [robos, setRobos] = useState(3)
+  const [info, setInfo] = useState<Awaited<ReturnType<typeof infoMesa>> | null>(null)
   const [codigo, setCodigo] = useState(codigoInicial.replace('PIF-', ''))
   const [pin, setPin] = useState('')
   const [precisaPin, setPrecisaPin] = useState(false)
@@ -105,9 +116,9 @@ function Inicio({ aoEntrar, aoTreinar, codigoInicial, fechar }: { aoEntrar: (cod
 
   useEffect(() => {
     const c = normalizarCodigo(codigo)
-    if (!c) { setPrecisaPin(false); return }
+    if (!c) { setPrecisaPin(false); setInfo(null); return }
     let vivo = true
-    infoMesa(c).then((i) => { if (vivo) { setPrecisaPin(Boolean(i.temPin)); if (!i.existe) setMsg('Não achei essa mesa. Confira o código.'); else if (i.encerrada) setMsg('Essa mesa já foi encerrada.'); else setMsg('') } }).catch(() => {})
+    infoMesa(c).then((i) => { if (vivo) { setInfo(i.existe ? i : null); setPrecisaPin(Boolean(i.temPin)); if (!i.existe) setMsg('Não achei essa mesa. Confira o código.'); else if (i.encerrada) setMsg('Essa mesa já foi encerrada.'); else setMsg('') } }).catch(() => {})
     return () => { vivo = false }
   }, [codigo])
 
@@ -122,7 +133,7 @@ function Inicio({ aoEntrar, aoTreinar, codigoInicial, fechar }: { aoEntrar: (cod
     if (pinNovo && !/^\d{4}$/.test(pinNovo)) { setMsg('O PIN precisa ter 4 números (ou deixe vazio).'); return }
     setOcupado(true); setMsg('')
     try {
-      const { codigo: c } = await criarMesa({ nome: nomeMesa, pin: pinNovo || undefined, opcoes: { tempoJogada: tempo, dicas } })
+      const { codigo: c } = await criarMesa({ nome: nomeMesa, pin: pinNovo || undefined, opcoes: { tempoJogada: tempo, dicas, jogos } })
       aoEntrar(c, { nome: perfil.nome, avatar: perfil.avatar, pin: pinNovo || undefined })
     } catch (err) { setMsg((err as Error).message) } finally { setOcupado(false) }
   }
@@ -138,7 +149,10 @@ function Inicio({ aoEntrar, aoTreinar, codigoInicial, fechar }: { aoEntrar: (cod
     <div class="po-inicio">
       <header class="po-topo">
         <div><b>🌐 Pif pela internet</b><small>Cada um na sua rede: Wi-Fi ou dados móveis</small></div>
-        {fechar && <button type="button" class="po-x" onClick={fechar} aria-label="Fechar">✕</button>}
+        <div class="po-linha">
+          <BotaoAjuda topico="geral" rotulo="Regras" />
+          {fechar && <button type="button" class="po-x" onClick={fechar} aria-label="Fechar">✕</button>}
+        </div>
       </header>
       <details class="po-card po-ajuste"><summary>🔠 Tamanho da letra e da tela</summary><TamanhoLetra /></details>
       {!SERVIDOR && aba !== 'treino' && <p class="po-aviso">Este app ainda não tem o endereço do servidor. O treino contra robôs funciona mesmo assim.</p>}
@@ -163,12 +177,14 @@ function Inicio({ aoEntrar, aoTreinar, codigoInicial, fechar }: { aoEntrar: (cod
         <button type="button" class={aba === 'treino' ? 'po-on' : ''} onClick={() => setAba('treino')}>🤖 Treinar</button>
       </div>
       {aba === 'treino' ? (
-        <form class="po-card" onSubmit={(e) => { e.preventDefault(); if (validar()) aoTreinar({ robos, dicas, tempoJogada: tempo, nome: perfil.nome, avatar: perfil.avatar }) }}>
+        <form class="po-card" onSubmit={(e) => { e.preventDefault(); if (validar()) aoTreinar({ robos, dicas, jogos, professor, tempoJogada: tempo, nome: perfil.nome, avatar: perfil.avatar }) }}>
           <p class="po-info">Jogue contra robôs com as mesmas regras da mesa pela internet. Não precisa de internet e não vale nada: é só para treinar.</p>
           <div class="po-campo">Quantos robôs
             <div class="po-opcoes">{[1, 2, 3, 4, 5].map((n) => <button type="button" key={n} class={n === robos ? 'po-on' : ''} onClick={() => setRobos(n)}>{n}</button>)}</div>
           </div>
-          <EscolhaDicas dicas={dicas} mudar={setDicas} />
+          <EscolhaDicas dicas={dicas} mudar={setDicas} jogos={jogos} mudarJogos={setJogos} />
+          <label class="po-check po-check-grande"><input type="checkbox" checked={professor} onChange={(e) => setProfessor((e.target as HTMLInputElement).checked)} />
+            <span><b>🎓 Robô professor</b><small>Explica as jogadas dos robôs e dá dicas sobre as suas.</small></span></label>
           <div class="po-campo">Tempo para cada jogada
             <div class="po-opcoes">{[20, 40, 60, 90].map((t) => <button type="button" key={t} class={t === tempo ? 'po-on' : ''} onClick={() => setTempo(t)}>{t}s</button>)}</div>
           </div>
@@ -181,22 +197,25 @@ function Inicio({ aoEntrar, aoTreinar, codigoInicial, fechar }: { aoEntrar: (cod
           <div class="po-campo">Tempo para cada jogada
             <div class="po-opcoes">{[20, 40, 60, 90].map((t) => <button type="button" key={t} class={t === tempo ? 'po-on' : ''} onClick={() => setTempo(t)}>{t}s</button>)}</div>
           </div>
-          <EscolhaDicas dicas={dicas} mudar={setDicas} />
+          <EscolhaDicas dicas={dicas} mudar={setDicas} jogos={jogos} mudarJogos={setJogos} />
           <button class="po-btn po-prim po-grande" disabled={ocupado || !SERVIDOR}>{ocupado ? 'Criando…' : 'Criar mesa'}</button>
           <p class="po-ajuda">Depois é só mandar o código (ex.: PIF-4821) ou o link para os amigos. Quem não tem o app joga pelo navegador.</p>
+          {SERVIDOR && <p class="po-ajuda">Link para baixar o app: <b>{SERVIDOR.replace(/^https?:\/\//, '')}/baixar</b></p>}
         </form>
       ) : (
         <form class="po-card" onSubmit={entrar}>
           <label class="po-campo">Código da mesa
             <div class="po-codigo"><span>PIF-</span><input value={codigo} inputMode="numeric" maxLength={4} onInput={(e) => setCodigo((e.target as HTMLInputElement).value.replace(/\D/g, ''))} placeholder="4821" /></div>
           </label>
+          {info && <p class="po-info">Mesa <b>{info.nome}</b>{info.jogadores?.length ? ` · ${info.jogadores.map((j) => `${j.avatar} ${j.nome}`).join(', ')}` : ''}{info.emJogo ? ' · mão em andamento (você entra na próxima)' : ''}</p>}
+          {info && <RegrasMesa opcoes={info.opcoes} temPin={info.temPin} />}
           {precisaPin && <label class="po-campo">PIN da mesa<input value={pin} inputMode="numeric" maxLength={4} onInput={(e) => setPin((e.target as HTMLInputElement).value.replace(/\D/g, ''))} /></label>}
           <label class="po-check"><input type="checkbox" checked={assistir} onChange={(e) => setAssistir((e.target as HTMLInputElement).checked)} /> Só assistir (espectador, não joga)</label>
           <button class="po-btn po-prim po-grande" disabled={!SERVIDOR}>Entrar</button>
         </form>
       )}
       {msg && <p class="po-erro">{msg}</p>}
-      <p class="po-ajuda">O app só anota os valores. Ninguém paga nem recebe nada pelo app.</p>
+      <p class="po-ajuda">Tudo é em fichas 🪙: o app só conta as fichas de cada um.</p>
     </div>
   )
 }
@@ -214,6 +233,21 @@ function Prazo({ prazo, total, agora }: { prazo: number | null | undefined; tota
   const falta = Math.max(0, prazo - agora())
   const p = Math.max(0, Math.min(1, falta / (total * 1000)))
   return <div class={`po-prazo ${falta < 6000 ? 'po-pouco' : ''}`}><i style={{ width: `${p * 100}%` }} /><span>{Math.ceil(falta / 1000)}s</span></div>
+}
+
+/** Jeito de segurar as cartas (fica salvo no celular). */
+type Jeito = 'grade' | 'leque' | 'linha'
+const JEITOS: { id: Jeito; nome: string; desc: string }[] = [
+  { id: 'grade', nome: '🔲 Grade', desc: 'Cartas grandes, em duas fileiras' },
+  { id: 'leque', nome: '🪭 Leque', desc: 'Abertas em leque, como na mão' },
+  { id: 'linha', nome: '➖ Linha', desc: 'Uma fileira, uma por cima da outra' },
+]
+function lerJeito(): Jeito { try { const j = localStorage.getItem('pif-mao-jeito'); return j === 'leque' || j === 'linha' ? j : 'grade' } catch { return 'grade' } }
+function estiloNoJeito(jeito: Jeito, i: number, n: number): Record<string, string> | undefined {
+  if (jeito !== 'leque') return undefined
+  const meio = (n - 1) / 2
+  const d = i - meio
+  return { rotate: `${(d * (n > 9 ? 3.4 : 3.8)).toFixed(1)}deg`, translate: `0 ${(Math.abs(d) ** 1.8 * 1.6).toFixed(1)}px` }
 }
 
 /** Movimento suave das cartas da mão quando mudam de lugar (arrumar, comprar, descartar). */
@@ -249,6 +283,11 @@ function Mesa({ v, conn, estado, sair, reacoes, treino }: { v: Visao; conn: Cone
   const h = v.mao
   const dicas = v.opcoes.dicas !== false
   const castigado = Boolean(h?.castigados?.includes(eu.id))
+  const destacar = dicas && v.opcoes.jogos !== false
+  const [jeito, setJeitoEstado] = useState<Jeito>(lerJeito)
+  const setJeito = (j: Jeito) => { setJeitoEstado(j); try { localStorage.setItem('pif-mao-jeito', j) } catch { /* nada */ } }
+  const [ajuda, setAjuda] = useState<Topico | null>(null)
+  const [tutorial, setTutorial] = useState(false)
   const nome = (id: string | null | undefined) => v.jogadores.find((j) => j.id === id)?.nome ?? '?'
   const [ordem, setOrdem] = useState<string[]>([])
   const [sel, setSel] = useState<string | null>(null)
@@ -274,7 +313,13 @@ function Mesa({ v, conn, estado, sair, reacoes, treino }: { v: Visao; conn: Cone
   useEffect(() => { if (modoOrg) { setOrdem(organizar(minhas, modoOrg).map((c) => c.id)); setModoOrg(null) } }, [modoOrg])
   const mao = ordem.map((id) => minhas.find((c) => c.id === id)).filter(Boolean) as Carta[]
   const caixaMao = useRef<HTMLDivElement>(null)
-  useMovimentoSuave(caixaMao, mao.map((c) => c.id).join())
+  useMovimentoSuave(caixaMao, mao.map((c) => c.id).join() + jeito)
+  // Jogos já prontos na mão (só com dicas e se a mesa deixou destacar).
+  const grupoDe = new Map<string, number>()
+  if (destacar && mao.length >= 3) jogosFormados(mao).forEach((g, i) => g.forEach((c) => grupoDe.set(c.id, i)))
+  const qtdJogos = destacar ? new Set(grupoDe.values()).size : 0
+  // Tutorial na primeira vez que a pessoa vê a mesa com cartas (dá para pular).
+  useEffect(() => { if (h?.fase === 'jogo' && mao.length && !tutorialVisto()) setTutorial(true) }, [h?.fase, mao.length > 0])
   // Animação de dar as cartas: só na primeira vez que a mão aparece.
   const maoDada = useRef<number | null>(null)
   const darAgora = Boolean(h && mao.length && maoDada.current !== h.numero)
@@ -318,15 +363,17 @@ function Mesa({ v, conn, estado, sair, reacoes, treino }: { v: Visao; conn: Cone
           <button type="button" class="po-btn po-prim po-grande" disabled={sentados < 2} onClick={() => agir({ tipo: 'nova-mao' })}>{h ? 'Próxima mão' : 'Começar a primeira mão'}</button>
         ) : <p class="po-info">{v.proximoAbreId ? `${nome(v.proximoAbreId)} ou o anfitrião começam a próxima mão.` : 'O anfitrião começa a primeira mão (quem abre é sorteado).'}</p>}
         {sentados < 2 && <p class="po-info">Precisa de pelo menos 2 jogadores. Mande o convite!</p>}
+        {!h && <RegrasMesa opcoes={v.opcoes} temPin={v.temPin} />}
+        {!h && <button type="button" class="po-btn po-fraco" onClick={() => setAjuda('geral')}>❓ Como jogar (regras)</button>}
       </div>
     )
   } else if (h.fase === 'valor') {
     titulo = `${nome(h.abreId)} abre: escolhendo o valor no escuro`
     painel = h.abreId === eu.id ? (
       <div class="po-painel">
-        <p class="po-info"><b>Você abre.</b> Escolha o valor de cada um no escuro (as cartas ainda nem foram dadas). Você joga primeiro.</p>
+        <p class="po-info"><b>Você abre.</b> Escolha o valor de cada um no escuro (as cartas ainda nem foram dadas). Você joga primeiro. <BotaoAjuda topico="valor" /></p>
         <div class="po-opcoes po-valores">{[100, 200, 500, 1000, 2000].map((c) => <button type="button" key={c} onClick={() => setValorTexto(String(c / 100))}>{dinheiro(c)}</button>)}</div>
-        <div class="po-linha"><span class="po-rs">R$</span><input class="po-valor" inputMode="decimal" value={valorTexto} onInput={(e) => setValorTexto((e.target as HTMLInputElement).value)} />
+        <div class="po-linha"><span class="po-rs">🪙</span><input class="po-valor" inputMode="decimal" value={valorTexto} onInput={(e) => setValorTexto((e.target as HTMLInputElement).value)} />
           <button type="button" class="po-btn po-prim" onClick={() => agir({ tipo: 'valor', centavos: valorEmCentavos() })}>Pôr o jogo</button></div>
       </div>
     ) : <div class="po-painel"><p class="po-info">⏳ {nome(h.abreId)} está escolhendo o valor, sem ver as cartas.</p></div>
@@ -336,7 +383,7 @@ function Mesa({ v, conn, estado, sair, reacoes, treino }: { v: Visao; conn: Cone
     painel = (
       <div class="po-painel">
         {posso ? (<>
-          <p class="po-info">Quer <b>comprar no escuro</b>, sem ver as cartas? O jogo vai para <b>{dinheiro(h.valor * 2)}</b>, você pega as cartas e joga primeiro, e não pode sair. Só 1 pessoa compra: vale quem tocar primeiro.</p>
+          <p class="po-info">Quer <b>comprar no escuro</b>, sem ver as cartas? O jogo vai para <b>{dinheiro(h.valor * 2)}</b>, você pega as cartas e joga primeiro, e não pode sair. Só 1 pessoa compra: vale quem tocar primeiro. <BotaoAjuda topico="escuro" /></p>
           <div class="po-linha"><button type="button" class="po-btn po-escuro po-grande" onClick={() => agir({ tipo: 'escuro' })}>🌑 Comprar no escuro</button><button type="button" class="po-btn" onClick={() => agir({ tipo: 'nao-escuro' })}>Não compro</button></div>
         </>) : <p class="po-info">{eu.id === h.proximoId ? 'Você é o próximo depois de quem abriu: você pode dobrar depois de olhar as cartas.' : eu.id === h.abreId ? 'Esperando os outros decidirem se compram no escuro.' : 'Esperando quem pode comprar no escuro decidir.'}</p>}
       </div>
@@ -345,7 +392,7 @@ function Mesa({ v, conn, estado, sair, reacoes, treino }: { v: Visao; conn: Cone
     titulo = `${nome(h.proximoId)} olha as cartas e decide se dobra`
     painel = h.proximoId === eu.id ? (
       <div class="po-painel">
-        <p class="po-info">Você é o próximo depois de quem abriu. Olhe suas cartas: quer <b>dobrar</b> para {dinheiro(h.valor * 2)}? Quem dobra não pode sair (e quem ia jogar primeiro continua primeiro).</p>
+        <p class="po-info">Você é o próximo depois de quem abriu. Olhe suas cartas: quer <b>dobrar</b> para {dinheiro(h.valor * 2)}? Quem dobra não pode sair (e quem ia jogar primeiro continua primeiro). <BotaoAjuda topico="dobrar" /></p>
         <div class="po-linha"><button type="button" class="po-btn po-dobro" onClick={() => agir({ tipo: 'dobrar' })}>✌️ Dobrar</button><button type="button" class="po-btn po-prim" onClick={() => agir({ tipo: 'jogar' })}>Jogar ({dinheiro(h.valor)})</button><button type="button" class="po-btn" onClick={() => agir({ tipo: 'fora' })}>Ficar fora</button></div>
       </div>
     ) : <div class="po-painel"><p class="po-info">⏳ {nome(h.proximoId)} está decidindo se dobra.{h.participantes.includes(eu.id) ? ' Já dá para ver suas cartas.' : ''}</p></div>
@@ -356,7 +403,7 @@ function Mesa({ v, conn, estado, sair, reacoes, treino }: { v: Visao; conn: Cone
     painel = (
       <div class="po-painel">
         {falta ? (<>
-          <p class="po-info">{eu.id === h.abreId ? <>O valor subiu para <b>{dinheiro(h.valor)}</b>. Se você sair, perde só os <b>{dinheiro(h.valorInicial ?? 0)}</b> que você pôs (vão para quem bater).</> : <>Valendo <b>{dinheiro(h.valor)}</b>. Quer jogar esta mão ou ficar fora (sem pagar nada)?</>}</p>
+          <p class="po-info">{eu.id === h.abreId ? <>O valor subiu para <b>{dinheiro(h.valor)}</b>. Se você sair, perde só os <b>{dinheiro(h.valorInicial ?? 0)}</b> que você pôs (vão para quem bater).</> : <>Valendo <b>{dinheiro(h.valor)}</b>. Quer jogar esta mão ou ficar fora (sem perder nada)?</>} <BotaoAjuda topico="sair" /></p>
           <div class="po-linha"><button type="button" class="po-btn po-prim po-grande" onClick={() => agir({ tipo: 'jogar' })}>Jogar</button><button type="button" class="po-btn" onClick={() => agir({ tipo: 'fora' })}>{eu.id === h.abreId && subiu ? `Sair (perde ${dinheiro(h.valorInicial ?? 0)})` : 'Ficar fora'}</button></div>
         </>) : <p class="po-info">⏳ Esperando: {h.faltamDecidir.map(nome).join(', ')}</p>}
       </div>
@@ -368,8 +415,8 @@ function Mesa({ v, conn, estado, sair, reacoes, treino }: { v: Visao; conn: Cone
     painel = (
       <div class="po-painel">
         {possoBaterLixo && <button type="button" class={`po-btn po-grande ${dicas ? 'po-bater' : 'po-bater-limpo'}`} onClick={() => agir({ tipo: 'bater-lixo', cartaId: rv!.carta.id })}>{rv!.pediu ? '⏳ Pedido feito…' : `${dicas ? '' : '🙊 '}BATER com o ${nomeCarta(rv!.carta as Carta)}${dicas ? '!' : '?'}`}</button>}
-        {castigado && <p class="po-castigo">🚫 Você tocou em bater sem ter jogo. Nesta mão só pode bater com carta que comprar do monte.</p>}
-        {minhaVez && (h.etapa === 'comprar' || h.etapa === 'reivindicar') && <p class="po-info"><b>Compre:</b> toque no monte ou na carta do lixo.</p>}
+        {castigado && <p class="po-castigo">🚫 Você tocou em bater sem ter jogo. Nesta mão só pode bater com carta que comprar do monte. <BotaoAjuda topico="blefe" /></p>}
+        {minhaVez && (h.etapa === 'comprar' || h.etapa === 'reivindicar') && <p class="po-info"><b>Compre:</b> toque no monte ou na carta do lixo. <BotaoAjuda topico="vez" /></p>}
         {minhaVez && h.etapa === 'descartar' && (<>
           {possoBater && <button type="button" class={`po-btn po-grande ${dicas ? 'po-bater' : 'po-bater-limpo'}`} onClick={() => agir({ tipo: 'bater' })}>{dicas ? '🏆 BATER!' : '🏆 Bater'}</button>}
           <p class="po-info">Toque numa carta e toque de novo para jogar fora{v.proibida ? ' (a que veio do lixo não pode voltar agora)' : ''}.</p>
@@ -385,7 +432,7 @@ function Mesa({ v, conn, estado, sair, reacoes, treino }: { v: Visao; conn: Cone
 
   async function convidar() {
     const link = `${SERVIDOR}/?mesa=${v.codigo}`
-    const texto = `🃏 Bora jogar Pif pela internet! Mesa ${v.codigo}.\n\nTem o app Pif da Mesa? Toque em "Jogar pela internet" e digite o código ${v.codigo.replace('PIF-', '')}.\nNão tem? Abra o link no navegador:\n${link}${v.temPin ? '\n\n(Peça o PIN para quem criou a mesa.)' : ''}`
+    const texto = `🃏 Bora jogar Pif pela internet! Mesa ${v.codigo}.\n\nTem o app Pif da Mesa? Toque em "Jogar pela internet" e digite o código ${v.codigo.replace('PIF-', '')}.\nNão tem? Abra o link no navegador:\n${link}\n\nQuer o app (Android)? ${SERVIDOR}/baixar${v.temPin ? '\n\n(Peça o PIN para quem criou a mesa.)' : ''}`
     try { if (navigator.share) { await navigator.share({ text: texto }); return } } catch { /* cancelou */ }
     try { await navigator.clipboard.writeText(texto) } catch { /* sem área de transferência */ }
     location.href = `https://wa.me/?text=${encodeURIComponent(texto)}`
@@ -396,6 +443,7 @@ function Mesa({ v, conn, estado, sair, reacoes, treino }: { v: Visao; conn: Cone
       <header class="po-topo">
         <div><b>{treino ? '🤖 Treino' : `Mesa ${v.codigo}`}</b><small><i class={`po-ponto po-${estado}`} />{treino ? `${dicas ? '💡 com dicas' : '🙈 sem dicas'} · não vale nada` : estado === 'conectado' ? `${v.nome} · ${dicas ? '💡 com dicas' : '🙈 sem dicas'}` : estado === 'caiu' ? 'Sem internet… tentando voltar' : 'Conectando…'}</small></div>
         <div class="po-linha">
+          <button type="button" class="po-interroga" aria-label="Regras e ajuda" onClick={() => setAjuda('geral')}>❓</button>
           {!treino && <button type="button" class="po-btn po-fraco" onClick={convidar}>Convidar</button>}
           <button type="button" class="po-btn po-fraco" onClick={() => setMenu(true)} aria-label="Menu">☰</button>
           <button type="button" class="po-x" onClick={sair} aria-label="Fechar">✕</button>
@@ -447,7 +495,8 @@ function Mesa({ v, conn, estado, sair, reacoes, treino }: { v: Visao; conn: Cone
 
       {mao.length > 0 && (
         <section class="po-mao">
-          <div class="po-cartas" ref={caixaMao}>{mao.map((c, i) => <CartaV key={c.id} c={c} sel={sel === c.id} nova={v.comprada === c.id} presa={v.proibida === c.id} entra={darAgora ? 'dar' : undefined} atraso={darAgora ? i * 70 : undefined} onClick={() => tocarCarta(c)} />)}</div>
+          {qtdJogos > 0 && <p class="po-jogos-prontos">🃏 {qtdJogos} {qtdJogos === 1 ? 'jogo pronto' : 'jogos prontos'} na mão{qtdJogos === 3 ? ' — compre e veja se dá para bater!' : ''}</p>}
+          <div class={`po-cartas po-jeito-${jeito}`} ref={caixaMao} style={{ '--n': String(mao.length) } as Record<string, string>}>{mao.map((c, i) => <CartaV key={c.id} c={c} sel={sel === c.id} nova={v.comprada === c.id} presa={v.proibida === c.id} entra={darAgora ? 'dar' : undefined} atraso={darAgora ? i * 70 : undefined} grupo={grupoDe.get(c.id)} estilo={estiloNoJeito(jeito, i, mao.length)} onClick={() => tocarCarta(c)} />)}</div>
           {dicas
             ? <div class="po-org">Arrumar: <button type="button" onClick={() => setModoOrg('jogos')}>Por jogos</button><button type="button" onClick={() => setModoOrg('naipe')}>Naipe</button><button type="button" onClick={() => setModoOrg('numero')}>Número</button><small>Fora da sua vez, toque em duas cartas para trocar de lugar.</small></div>
             : <div class="po-org"><small>Sem dicas: arrume você mesmo. Fora da sua vez, toque em duas cartas para trocar de lugar.</small></div>}
@@ -460,7 +509,9 @@ function Mesa({ v, conn, estado, sair, reacoes, treino }: { v: Visao; conn: Cone
       </div>
       {painelReacao && <div class="po-reacoes" data-pif-fechar="1">{REACOES.map((r) => <button type="button" key={r} onClick={() => { conn.reagir(r); setPainelReacao(false) }}>{r}</button>)}</div>}
       {verLog && <Historico v={v} fechar={() => setVerLog(false)} />}
-      {menu && <Menu v={v} conn={conn} fechar={() => setMenu(false)} treino={treino} />}
+      {menu && <Menu v={v} conn={conn} fechar={() => setMenu(false)} treino={treino} jeito={jeito} setJeito={setJeito} abrirTutorial={() => { setMenu(false); setTutorial(true) }} />}
+      {ajuda && <Ajuda topico={ajuda} fechar={() => setAjuda(null)} abrirTutorial={() => setTutorial(true)} />}
+      {tutorial && <Tutorial fim={() => setTutorial(false)} />}
     </div>
   )
 }
@@ -491,7 +542,7 @@ function Historico({ v, fechar }: { v: Visao; fechar: () => void }) {
   )
 }
 
-function Menu({ v, conn, fechar, treino }: { v: Visao; conn: Conexao; fechar: () => void; treino?: boolean }) {
+function Menu({ v, conn, fechar, treino, jeito, setJeito, abrirTutorial }: { v: Visao; conn: Conexao; fechar: () => void; treino?: boolean; jeito: Jeito; setJeito: (j: Jeito) => void; abrirTutorial: () => void }) {
   const eu = v.eu!
   const h = v.mao
   const emMao = Boolean(h && h.fase !== 'fim')
@@ -522,6 +573,10 @@ function Menu({ v, conn, fechar, treino }: { v: Visao; conn: Conexao; fechar: ()
         ) : (<>
           <div class="po-avatares">{AVATARES.map((a) => <button type="button" key={a} class={a === eu.avatar ? 'po-on' : ''} onClick={() => conn.acao({ tipo: 'avatar', avatar: a })}>{a}</button>)}</div>
           <TamanhoLetra />
+          <div class="po-campo">Jeito de segurar as cartas
+            <div class="po-modos po-modos-3">{JEITOS.map((j) => <button type="button" key={j.id} class={jeito === j.id ? 'po-on' : ''} onClick={() => setJeito(j.id)}><b>{j.nome}</b><small>{j.desc}</small></button>)}</div>
+          </div>
+          <button type="button" class="po-btn po-fraco" onClick={abrirTutorial}>📖 Ver o tutorial de novo</button>
           {!emMao || !h!.participantes.includes(eu.id) ? (
             <button type="button" class="po-btn" onClick={() => agir({ tipo: eu.sentado ? 'levantar' : 'sentar' })}>{eu.sentado ? '👀 Só assistir (sair das próximas mãos)' : '🪑 Sentar para jogar'}</button>
           ) : null}
@@ -538,6 +593,12 @@ function Menu({ v, conn, fechar, treino }: { v: Visao; conn: Conexao; fechar: ()
                 <button type="button" disabled={emMao} class={v.opcoes.dicas === false ? 'po-on' : ''} onClick={() => conn.acao({ tipo: 'opcoes', opcoes: { dicas: false } })}>🙈 Sem dicas (blefe)</button>
               </div>
             </div>
+            {v.opcoes.dicas !== false && <div class="po-campo">Jogos formados na mão
+              <div class="po-opcoes">
+                <button type="button" class={v.opcoes.jogos !== false ? 'po-on' : ''} onClick={() => conn.acao({ tipo: 'opcoes', opcoes: { jogos: true } })}>🃏 Destacar</button>
+                <button type="button" class={v.opcoes.jogos === false ? 'po-on' : ''} onClick={() => conn.acao({ tipo: 'opcoes', opcoes: { jogos: false } })}>Só as cartas</button>
+              </div>
+            </div>}
             <div class="po-campo">Tempo de cada jogada
               <div class="po-opcoes">{[20, 40, 60, 90].map((t) => <button type="button" key={t} class={t === v.opcoes.tempoJogada ? 'po-on' : ''} onClick={() => conn.acao({ tipo: 'opcoes', opcoes: { tempoJogada: t } })}>{t}s</button>)}</div>
             </div>
@@ -568,7 +629,7 @@ function ResumoNoite({ r, sair, novaMesa }: { r: Resumo; sair: () => void; novaM
       </section>
       {r.acertos.length > 0 && <section class="po-card"><h3>Quem acerta com quem</h3><ul>{r.acertos.map((a, i) => <li key={i}>{a.de} → {a.para}: <b>{dinheiro(a.centavos)}</b></li>)}</ul><p class="po-ajuda">Só anotação: o app não cobra nem paga nada.</p></section>}
       {r.maos > 0 && <section class="po-card"><ul>
-        {r.maiorMao && <li>💰 Maior mão: <b>{r.maiorMao.nome}</b> levou {dinheiro(r.maiorMao.centavos)} (mão {r.maiorMao.numero})</li>}
+        {r.maiorMao && <li>🪙 Maior mão: <b>{r.maiorMao.nome}</b> levou {dinheiro(r.maiorMao.centavos)} (mão {r.maiorMao.numero})</li>}
         {r.maisBateu && <li>🏆 Mais bateu: <b>{r.maisBateu.nome}</b> ({r.maisBateu.vezes}x)</li>}
         {r.maisComprouEscuro && <li>🌑 Mais comprou no escuro: <b>{r.maisComprouEscuro.nome}</b> ({r.maisComprouEscuro.vezes}x)</li>}
         {r.maisDobrou && <li>✌️ Mais dobrou: <b>{r.maisDobrou.nome}</b> ({r.maisDobrou.vezes}x)</li>}
@@ -595,6 +656,7 @@ function App({ fechar, codigoInicial }: { fechar?: () => void; codigoInicial: st
   const [estado, setEstado] = useState<Estado>('conectando')
   const [aviso, setAviso] = useState<{ msg: string; id: number } | null>(null)
   const [festa, setFesta] = useState<string | null>(null)
+  const [professor, setProfessor] = useState<{ texto: string; id: number } | null>(null)
   const [reacoes, setReacoes] = useState<{ id: number; de: string; r: string }[]>([])
   const [saldosParaNova, setSaldosParaNova] = useState<{ nome: string; centavos: number }[] | null>(null)
   const conn = useRef<Conexao | null>(null)
@@ -625,6 +687,7 @@ function App({ fechar, codigoInicial }: { fechar?: () => void; codigoInicial: st
       erro: (msg, fatal) => { avisar(msg); if (fatal) { setTela(null); setV(null) } },
       reacao: (de, r) => { const id = Math.random(); setReacoes((l) => [...l.slice(-12), { id, de, r }]); setTimeout(() => setReacoes((l) => l.filter((x) => x.id !== id)), 3500) },
       precisaNome: () => { avisar('Essa mesa não reconheceu este celular. Entre de novo com seu nome.'); setTela(null) },
+      professor: (texto) => { const id = Date.now() + Math.random(); setProfessor({ texto, id }); setTimeout(() => setProfessor((p) => (p?.id === id ? null : p)), 9000) },
     }
     // Treino contra robôs roda no próprio celular; a mesa pela internet fala com o servidor.
     const c = tela.treino ? treinoLocal(tela.treino, ouvintes) : conectar(tela.codigo, tela.entrada, ouvintes)
@@ -656,6 +719,7 @@ function App({ fechar, codigoInicial }: { fechar?: () => void; codigoInicial: st
     <div class="po-raiz">
       {corpo}
       {festa && <div class="po-festa">{festa}</div>}
+      {professor && tela?.treino && v && !v.encerrada && <button type="button" class="po-professor" key={professor.id} onClick={() => setProfessor(null)}>{professor.texto}<small>tocar para fechar</small></button>}
       {aviso && <div class="po-toast" key={aviso.id}>{aviso.msg}</div>}
     </div>
   )

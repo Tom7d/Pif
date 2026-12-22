@@ -1,11 +1,17 @@
 // Ajustes da tela antiga do app:
 // - conserto do modo escuro;
-// - estilo do botão "← Voltar" e o botão voltar do Android (window.pifVoltar);
+// - estilo do botão "← Voltar";
 // - opção de tamanho da letra nas Configurações (usa window.PifTela, que vem do online.js).
 // Conserto do modo escuro do app antigo.
 // 1) Regras de CSS para os casos conhecidos (botão principal com letra cinza, números verde-escuros).
 // 2) Uma rede de segurança: no modo escuro, qualquer texto que ficar quase da cor do fundo
 //    ganha uma cor clara. Assim telas que ninguém testou também ficam legíveis.
+// Fichas: o app mostra valores em fichas, nunca em dinheiro. 1 = "1 ficha", 2.5 = "2,5 fichas".
+window.pifFichas = function (n) {
+  var v = Math.round((Number(n) || 0) * 100) / 100
+  var txt = Math.abs(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 })
+  return (v < 0 ? '-' : '') + txt + (Math.abs(v) === 1 ? ' ficha' : ' fichas')
+}
 ;(function () {
   var css = [
     '[data-theme=escuro] .button-primary,[data-theme=escuro] .button-primary *{color:#f3f8f4!important}',
@@ -118,39 +124,7 @@
     linha.parentElement.insertBefore(caixaLetra(), linha)
   }
 
-  // ---------- botão voltar do Android ----------
-  function visivel(el) { return el && el.offsetParent !== null }
-  window.pifVoltar = function () {
-    // 1) mesa pela internet aberta: fecha o menu dela, senão a própria mesa
-    var po = document.getElementById('pif-online')
-    if (po) {
-      var fundo = po.querySelector('.po-fundo')
-      if (fundo) { fundo.click(); return 'ok' }
-      var painel = po.querySelector('[data-pif-fechar]')
-      if (painel) { var bt = po.querySelector('.po-rodape button'); if (bt) { bt.click(); return 'ok' } }
-      var volta = po.querySelector('[data-pif-voltar]')
-      if (volta) { volta.click(); return 'ok' }
-      var x = po.querySelector('.po-x')
-      if (x) { x.click(); return 'ok' }
-    }
-    // 2) janela aberta (modal) na tela antiga: fecha
-    var modais = document.querySelectorAll('.modal-backdrop')
-    if (modais.length) {
-      var m = modais[modais.length - 1]
-      var fechar = m.querySelector('[aria-label="Fechar"],.modal-close,.icon-button')
-      if (fechar) { fechar.click(); return 'ok' }
-      m.click(); return 'ok'
-    }
-    // 3) telas com botão de voltar
-    var marcado = document.querySelector('[data-pif-voltar]')
-    if (visivel(marcado)) { marcado.click(); return 'ok' }
-    var botoes = document.querySelectorAll('button,a')
-    for (var i = 0; i < botoes.length; i++) {
-      var t = (botoes[i].textContent || '').trim()
-      if (visivel(botoes[i]) && /^(←\s*)?Voltar( ao início| para a mesa)?$/.test(t)) { botoes[i].click(); return 'ok' }
-    }
-    return ''
-  }
+  // (O voltar do Android/navegador agora fica em online/src/voltar.ts: window.pifVoltar)
 
   var agendado = false
   function agendar() {
