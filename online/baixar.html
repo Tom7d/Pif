@@ -19,6 +19,8 @@
   h1 { font-family: Georgia, "Times New Roman", serif; font-size: 34px; margin: 10px 0 4px; }
   .logo { width: 150px; height: auto; border-radius: 22px; box-shadow: 0 10px 26px #000a, 0 0 0 2px #e9c46a55; }
   .autor { margin: -2px 0 10px; color: #c9dccb; }
+  .banner { width: 100%; height: auto; border-radius: 18px; box-shadow: 0 10px 26px #000a, 0 0 0 1px #e9c46a55; }
+  .epoca { color: var(--ouro); font-family: Georgia, serif; font-size: 20px; margin: 10px 0 0; }
   h1 { color: var(--ouro); letter-spacing: .5px; }
   .sub { color: #d8e6db; margin: 0 0 22px; line-height: 1.45; }
   .baixar { display: block; text-align: center; text-decoration: none; background: var(--ouro); color: var(--verde); font-weight: 900; font-size: 20px; padding: 18px; border-radius: 18px; box-shadow: 0 8px 24px #0006; }
@@ -40,7 +42,9 @@
 <body>
 <main>
   <div class="topo">
-    <img class="logo" src="/logo.webp" alt="Logo do Pif Royale" width="150" height="217">
+    <img class="banner" id="banner" src="/banner.webp" alt="Pif Royale, o jogo de cartas" width="800" height="450">
+    <img class="logo" id="logo" src="/logo.webp" alt="Logo do Pif Royale" width="150" height="217" hidden>
+    <p class="epoca" id="epoca" hidden></p>
     <h1>Pif Royale</h1>
     <p class="autor">criado por <b>Tom7D</b></p>
     <p class="sub">Jogue Pif com os amigos: na mesma mesa ou cada um na sua casa, pela internet.<br>Tudo em <b class="ouro">fichas 🪙</b>. Grátis e sem cadastro.</p>
@@ -75,9 +79,18 @@
     <div class="qr"><div>__QR__</div><p>Aponte a câmera do celular para o código ou mande este endereço:<br><b class="ouro">pif-da-mesa.tom7d.workers.dev/baixar</b></p></div>
   </section>
 
-  <footer>Pif Royale · criado por Tom7D · <a href="https://www.tiktok.com/@tom7rs" style="color:#e9c46a">TikTok @tom7rs</a> · Discord: tom7d<br>O app só conta fichas: não tem dinheiro, pagamento nem cobrança.</footer>
+  <footer>Pif Royale · criado por Tom7D · <a href="https://tom7d.github.io/" style="color:#e9c46a">tom7d.github.io</a> · Discord: tom7d<br>O app só conta fichas: não tem dinheiro, pagamento nem cobrança.</footer>
 </main>
 <script>
+  // Natal (1 a 26/12) e Ano Novo (27/12 a 6/1): troca o banner pelo logo da época.
+  (function () {
+    var d = new Date(), m = d.getMonth() + 1, dia = d.getDate()
+    var e = m === 12 && dia <= 26 ? 'natal' : (m === 12 && dia >= 27) || (m === 1 && dia <= 6) ? 'ano-novo' : ''
+    if (!e) return
+    document.getElementById('banner').hidden = true
+    var logo = document.getElementById('logo'); logo.src = '/logo-' + e + '.webp'; logo.hidden = false
+    var t = document.getElementById('epoca'); t.textContent = e === 'natal' ? '🎄 Feliz Natal!' : '🎆 Feliz Ano Novo!'; t.hidden = false
+  })()
   // Mostra a versão mais nova (se o GitHub responder). O botão funciona mesmo sem isso.
   fetch('https://api.github.com/repos/Tom7d/Pif/releases/latest').then(function (r) { return r.ok ? r.json() : null }).then(function (d) {
     if (!d || !d.tag_name) return

@@ -137,8 +137,17 @@ window.pifFichas = function (n) {
     b.addEventListener('click', function () { if (window.PifOnline && window.PifOnline.sobre) window.PifOnline.sobre() })
     return b
   }
+  // Logo do Pif Royale (da época) no lugar do naipe do topo do app. Só CSS: não mexe nas telas.
+  function porLogoNoTopo() {
+    if (document.getElementById('pif-logo-topo') || !window.PifOnline || !window.PifOnline.logo) return
+    var st = document.createElement('style')
+    st.id = 'pif-logo-topo'
+    st.textContent = '.brand-mark{background:url(' + window.PifOnline.logo() + ') center/cover no-repeat!important;border-radius:8px!important;overflow:hidden;box-shadow:0 2px 6px #0006}.brand-mark>*{visibility:hidden}'
+    document.head.appendChild(st)
+  }
   function porCreditos() {
     if (!window.PifOnline || !window.PifOnline.sobre) return
+    porLogoNoTopo()
     // Configurações: botão "Sobre" no fim do painel
     var painel = document.querySelector('.settings-panel')
     if (painel && !painel.querySelector('.pif-sobre-config')) painel.appendChild(botaoSobre('button button-secondary full-button pif-sobre-config', 'ℹ️ Sobre o Pif Royale · criado por Tom7D'))

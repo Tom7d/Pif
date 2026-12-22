@@ -202,7 +202,7 @@ export function Tutorial({ fim }: { fim: () => void }) {
 
 // ---------------------------------------------------------------------- sobre
 
-export const AUTOR = { nome: 'Tom7D', tiktok: 'tom7rs', discord: 'tom7d', baixar: 'https://pif-da-mesa.tom7d.workers.dev/baixar' }
+export const AUTOR = { nome: 'Tom7D', site: 'https://tom7d.github.io/', discord: 'tom7d', baixar: 'https://pif-da-mesa.tom7d.workers.dev/baixar' }
 
 /** Quem fez o jogo, versão e contatos. */
 export function Sobre({ logo, fechar }: { logo: string; fechar: () => void }) {
@@ -218,7 +218,7 @@ export function Sobre({ logo, fechar }: { logo: string; fechar: () => void }) {
         <img class="po-sobre-logo" src={logo} alt="Pif Royale" />
         <h2 class="po-sobre-nome">Pif Royale</h2>
         <p class="po-sobre-autor">criado por <b>{AUTOR.nome}</b>{versao ? ` · versão ${versao}` : ''}</p>
-        <a class="po-btn po-sobre-link" href={`https://www.tiktok.com/@${AUTOR.tiktok}`} target="_blank" rel="noopener">🎵 TikTok · @{AUTOR.tiktok} (lives)</a>
+        <a class="po-btn po-sobre-link" href={AUTOR.site} target="_blank" rel="noopener">🌐 Site · tom7d.github.io (meus projetos)</a>
         <button type="button" class="po-btn po-sobre-link" onClick={copiarDiscord}>💬 Discord · {AUTOR.discord} {copiado ? '✓ copiado' : '(tocar para copiar)'}</button>
         <a class="po-btn po-sobre-link" href={AUTOR.baixar} target="_blank" rel="noopener">📲 Baixar o app / mandar para os amigos</a>
         <p class="po-ajuda">Jogo de Pif com 2 baralhos, para jogar com os amigos na mesma mesa ou pela internet. Tudo em fichas: não tem dinheiro, pagamento nem cobrança.</p>

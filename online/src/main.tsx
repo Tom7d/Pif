@@ -9,7 +9,8 @@ import { dinheiro, gerarImagem, jsQR, lerFoto, qrcode, salvarImagem, type Resumo
 import { treinoLocal, type OpcoesTreino } from './treino.ts'
 import { iniciarVoltar } from './voltar.ts'
 import { Ajuda, AUTOR, BotaoAjuda, RegrasMesa, Sobre, Tutorial, tutorialVisto, type Topico } from './ajuda.tsx'
-import logo from '../logo.webp'
+import { banner, epoca, fraseDaEpoca, logoDoDia, mesaAberta } from './marca.ts'
+const logo = logoDoDia()
 import { aplicar as aplicarTela, escolhaAtual, escolher, iniciarTela, mudar, ouvir, zoomAtual } from './tela.ts'
 
 iniciarTela()
@@ -156,6 +157,7 @@ function Inicio({ aoEntrar, aoTreinar, codigoInicial, fechar }: { aoEntrar: (cod
           {fechar && <button type="button" class="po-x" onClick={fechar} aria-label="Fechar">✕</button>}
         </div>
       </header>
+      {epoca() ? <div class="po-hero po-hero-epoca"><img src={logo} alt="Pif Royale" /><b>{fraseDaEpoca()}</b></div> : <img class="po-hero" src={banner} alt="Pif Royale, o jogo de cartas" />}
       <details class="po-card po-ajuste"><summary>🔠 Tamanho da letra e da tela</summary><TamanhoLetra /></details>
       {!SERVIDOR && aba !== 'treino' && <p class="po-aviso">Este app ainda não tem o endereço do servidor. O treino contra robôs funciona mesmo assim.</p>}
       {salvas.length > 0 && (
@@ -313,7 +315,7 @@ function MesaRedonda({ v, h, euId, reacoes, centro, marcasDe }: {
       <div class="po-feltro">
         {iAlvo >= 0 && <div class="po-ponteiro" style={{ transform: `translate(-50%, -50%) rotate(${giro.current}deg)` }}><i /></div>}
         <div class="po-redonda-centro">
-          {centro ?? <div class="po-redonda-logo">♠<small>{h?.fase === 'fim' ? 'mão encerrada' : 'Pif Royale'}</small></div>}
+          {centro ?? <div class="po-redonda-logo"><img src={logo} alt="" /><small>{h?.fase === 'fim' ? 'mão encerrada' : 'Pif Royale'}</small></div>}
           {h && h.fase !== 'fim' && h.valorInicial !== null && <span class="po-redonda-pote">🪙 {dinheiro(h.valor)}</span>}
         </div>
       </div>
@@ -431,6 +433,7 @@ function Mesa({ v, conn, estado, sair, reacoes, treino }: { v: Visao; conn: Cone
           <button type="button" class="po-btn po-prim po-grande" disabled={sentados < 2} onClick={() => agir({ tipo: 'nova-mao' })}>{h ? 'Próxima mão' : 'Começar a primeira mão'}</button>
         ) : <p class="po-info">{v.proximoAbreId ? `${nome(v.proximoAbreId)} ou o anfitrião começam a próxima mão.` : 'O anfitrião começa a primeira mão (quem abre é sorteado).'}</p>}
         {sentados < 2 && <p class="po-info">Precisa de pelo menos 2 jogadores. Mande o convite!</p>}
+        {!h && <img class="po-cartaz" src={mesaAberta} alt="Mesa aberta" />}
         {!h && <RegrasMesa opcoes={v.opcoes} temPin={v.temPin} />}
         {!h && <button type="button" class="po-btn po-fraco" onClick={() => setAjuda('geral')}>❓ Como jogar (regras)</button>}
       </div>
@@ -839,5 +842,6 @@ function abrirSobre() {
 ;(window as unknown as { PifOnline: unknown }).PifOnline = { abrir, sobre: abrirSobre, servidor: SERVIDOR, gerarImagem }
 // O QR code da foto da mesa do Wi-Fi (foto-wifi.js) usa as mesmas bibliotecas.
 Object.assign(window, { PifQrcode: qrcode, PifJsQR: jsQR })
+Object.assign((window as unknown as { PifOnline: Record<string, unknown> }).PifOnline, { logo: logoDoDia, epoca })
 // Página do navegador (sem o app): abre direto.
 if ((window as unknown as { PIF_SOZINHA?: boolean }).PIF_SOZINHA) abrir({ sozinha: true })

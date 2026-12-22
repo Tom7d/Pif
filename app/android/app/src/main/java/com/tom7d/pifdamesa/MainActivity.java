@@ -112,7 +112,12 @@ public class MainActivity extends Activity {
         float dp = getResources().getDisplayMetrics().density;
 
         ImageView logo = new ImageView(this);
-        logo.setImageResource(R.drawable.logo_abertura);
+        // Logo da época: Natal (1 a 26/12), Ano Novo (27/12 a 6/1), senão o normal.
+        java.util.Calendar hoje = java.util.Calendar.getInstance();
+        int mes = hoje.get(java.util.Calendar.MONTH) + 1, dia = hoje.get(java.util.Calendar.DAY_OF_MONTH);
+        boolean natal = mes == 12 && dia <= 26;
+        boolean anoNovo = (mes == 12 && dia >= 27) || (mes == 1 && dia <= 6);
+        logo.setImageResource(natal ? R.drawable.logo_natal : anoNovo ? R.drawable.logo_ano_novo : R.drawable.logo_abertura);
         logo.setAdjustViewBounds(true);
         logo.setContentDescription("Pif Royale");
         abertura.addView(logo, new LinearLayout.LayoutParams((int) (170 * dp), (int) (246 * dp)));
@@ -134,7 +139,7 @@ public class MainActivity extends Activity {
         abertura.addView(autor);
 
         TextView status = new TextView(this);
-        status.setText("Embaralhando as cartas...");
+        status.setText(natal ? "🎄 Feliz Natal! Embaralhando as cartas..." : anoNovo ? "🎆 Feliz Ano Novo! Embaralhando as cartas..." : "Embaralhando as cartas...");
         status.setTextColor(Color.parseColor("#8FA897"));
         status.setTextSize(13);
         status.setGravity(Gravity.CENTER);

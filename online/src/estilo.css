@@ -270,3 +270,11 @@
 .po-lugar .po-balao { top: -26px; }
 .po-modos-2 { grid-template-columns: 1fr 1fr; }
 @media (prefers-reduced-motion: reduce) { .po-ponteiro, .po-lugar { transition: none; } .po-lugar.po-davez .po-av { animation: none; } }
+
+/* ---- banner, cartaz, logo da época ---- */
+.po-hero { display: block; width: 100%; height: auto; border-radius: 16px; margin: 4px 0 12px; box-shadow: 0 8px 22px #0008, 0 0 0 1px #e9c46a44; }
+.po-hero-epoca { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 12px; background: radial-gradient(circle at 30% 50%, #ffffff14, #0c161166); }
+.po-hero-epoca img { width: 70px; height: auto; border-radius: 10px; }
+.po-hero-epoca b { font-family: Georgia, serif; font-size: 22px; color: #e9c46a; }
+.po-cartaz { display: block; width: min(62%, 260px); height: auto; margin: 4px auto 10px; border-radius: 16px; box-shadow: 0 10px 26px #000a, 0 0 0 1px #e9c46a55; }
+.po-redonda-logo img { width: 62px; height: auto; border-radius: 10px; opacity: .9; box-shadow: 0 4px 12px #0008; }
