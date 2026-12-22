@@ -10,10 +10,6 @@ import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Bundle;
-import android.text.SpannableStringBuilder;
-import android.text.style.ForegroundColorSpan;
-import android.text.style.RelativeSizeSpan;
-import android.text.style.StyleSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
@@ -24,6 +20,9 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.graphics.drawable.GradientDrawable;
 import android.widget.TextView;
 
 import java.io.ByteArrayOutputStream;
@@ -101,36 +100,66 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getWindow().setStatusBarColor(Color.parseColor("#1B402D"));
-        getWindow().setNavigationBarColor(Color.parseColor("#12291C"));
+        getWindow().setStatusBarColor(Color.parseColor("#163524"));
+        getWindow().setNavigationBarColor(Color.parseColor("#0C1611"));
 
-        // Tela de abertura: feltro verde com o naipe e o nome do app.
-        TextView abertura = new TextView(this);
-        SpannableStringBuilder marca = new SpannableStringBuilder();
-        marca.append("\u2660\n");
-        marca.setSpan(new RelativeSizeSpan(3.2f), 0, 1, 0);
-        marca.setSpan(new ForegroundColorSpan(Color.parseColor("#E9C46A")), 0, 1, 0);
-        int inicioNome = marca.length();
-        marca.append("Pif da Mesa\n");
-        marca.setSpan(new RelativeSizeSpan(1.6f), inicioNome, marca.length(), 0);
-        marca.setSpan(new StyleSpan(Typeface.BOLD), inicioNome, marca.length(), 0);
-        int inicioSub = marca.length();
-        marca.append("Ligando a mesa...");
-        marca.setSpan(new ForegroundColorSpan(Color.parseColor("#C9DCCB")), inicioSub, marca.length(), 0);
-        abertura.setText(marca);
+        // Tela de abertura: o logo do Pif Royale, o nome e "por Tom7D" enquanto a mesa liga.
+        LinearLayout abertura = new LinearLayout(this);
+        abertura.setOrientation(LinearLayout.VERTICAL);
         abertura.setGravity(Gravity.CENTER);
-        abertura.setTextSize(18);
-        abertura.setLineSpacing(0, 1.15f);
-        abertura.setTextColor(Color.WHITE);
-        abertura.setBackgroundColor(Color.parseColor("#1B402D"));
+        abertura.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[] { Color.parseColor("#163524"), Color.parseColor("#0C1611") }));
+        float dp = getResources().getDisplayMetrics().density;
+
+        ImageView logo = new ImageView(this);
+        logo.setImageResource(R.drawable.logo_abertura);
+        logo.setAdjustViewBounds(true);
+        logo.setContentDescription("Pif Royale");
+        abertura.addView(logo, new LinearLayout.LayoutParams((int) (170 * dp), (int) (246 * dp)));
+
+        TextView nome = new TextView(this);
+        nome.setText("Pif Royale");
+        nome.setTextColor(Color.parseColor("#E9C46A"));
+        nome.setTextSize(34);
+        nome.setTypeface(Typeface.create(Typeface.SERIF, Typeface.BOLD));
+        nome.setLetterSpacing(0.04f);
+        nome.setGravity(Gravity.CENTER);
+        abertura.addView(nome);
+
+        TextView autor = new TextView(this);
+        autor.setText("por Tom7D");
+        autor.setTextColor(Color.parseColor("#C9DCCB"));
+        autor.setTextSize(15);
+        autor.setGravity(Gravity.CENTER);
+        abertura.addView(autor);
+
+        TextView status = new TextView(this);
+        status.setText("Embaralhando as cartas...");
+        status.setTextColor(Color.parseColor("#8FA897"));
+        status.setTextSize(13);
+        status.setGravity(Gravity.CENTER);
+        status.setPadding(0, (int) (28 * dp), 0, 0);
+        abertura.addView(status);
         setContentView(comMargens(abertura));
 
+        // Entrada suave do logo.
+        logo.setAlpha(0f);
+        logo.setScaleX(0.85f);
+        logo.setScaleY(0.85f);
+        logo.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(550).start();
+        nome.setAlpha(0f);
+        nome.animate().alpha(1f).setStartDelay(250).setDuration(450).start();
+
+        // A abertura fica pelo menos 1,4 s na tela, para dar tempo de ver o logo.
+        final long inicio = System.currentTimeMillis();
         new Thread(() -> {
             try {
                 PifServer s = ligarServidor(this);
+                long falta = 1400 - (System.currentTimeMillis() - inicio);
+                if (falta > 0) Thread.sleep(falta);
                 runOnUiThread(() -> mostrarMesa(s.port()));
             } catch (Exception erro) {
-                runOnUiThread(() -> abertura.setText("Não foi possível ligar a mesa.\n" + erro.getMessage()));
+                runOnUiThread(() -> status.setText("Não foi possível ligar a mesa.\n" + erro.getMessage()));
             }
         }, "pif-abrir").start();
     }
@@ -249,7 +278,7 @@ public class MainActivity extends Activity {
 
     private void perguntarSair() {
         new AlertDialog.Builder(this)
-            .setTitle("Sair do Pif da Mesa?")
+            .setTitle("Sair do Pif Royale?")
             .setMessage("A mesa do Wi-Fi desliga e os amigos perdem a conexão. As partidas ficam salvas neste celular. (A mesa pela internet continua no servidor e você volta depois.)")
             .setPositiveButton("Sair", (dialog, which) -> desligar())
             .setNegativeButton("Continuar", null)

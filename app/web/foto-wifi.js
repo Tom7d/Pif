@@ -1,4 +1,4 @@
-// Pif da Mesa 1.8.0 — continuar os saldos de uma mesa anterior pela foto do resultado.
+// Pif Royale 1.8.0 — continuar os saldos de uma mesa anterior pela foto do resultado.
 //
 // 1. A foto do resultado (a imagem que o app gera no fim) ganha um QR code no rodapé com os saldos.
 //    O QR aguenta a foto ser mandada pelo WhatsApp (que diminui e comprime a imagem).
@@ -84,7 +84,7 @@
             }
           }
         }
-        erro(new Error('Não achei o QR code do Pif da Mesa nesta foto. Use a foto do resultado gerada pelo app (versão 1.8.0 ou mais nova).'))
+        erro(new Error('Não achei o QR code do Pif Royale nesta foto. Use a foto do resultado gerada pelo app (versão 1.8.0 ou mais nova).'))
       }
       img.onerror = function () { URL.revokeObjectURL(url); erro(new Error('Não consegui abrir essa imagem.')) }
       img.src = url

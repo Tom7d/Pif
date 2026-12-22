@@ -1,4 +1,4 @@
-// Mesa pela internet do Pif da Mesa: tela que abre por cima do app (ou sozinha no navegador).
+// Mesa pela internet do Pif Royale: tela que abre por cima do app (ou sozinha no navegador).
 import { render } from 'preact'
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { bateCom, descarteParaBater, jogosFormados, nomeCarta, organizar, SIMBOLO, nomeValor, vermelha, type Carta } from '../../compartilhado/cartas.ts'
@@ -8,7 +8,8 @@ import { conectar, criarMesa, esquecer, infoMesa, mesasSalvas, normalizarCodigo,
 import { dinheiro, gerarImagem, jsQR, lerFoto, qrcode, salvarImagem, type Resumo } from './foto.ts'
 import { treinoLocal, type OpcoesTreino } from './treino.ts'
 import { iniciarVoltar } from './voltar.ts'
-import { Ajuda, BotaoAjuda, RegrasMesa, Tutorial, tutorialVisto, type Topico } from './ajuda.tsx'
+import { Ajuda, AUTOR, BotaoAjuda, RegrasMesa, Sobre, Tutorial, tutorialVisto, type Topico } from './ajuda.tsx'
+import logo from '../logo.webp'
 import { aplicar as aplicarTela, escolhaAtual, escolher, iniciarTela, mudar, ouvir, zoomAtual } from './tela.ts'
 
 iniciarTela()
@@ -103,6 +104,7 @@ function Inicio({ aoEntrar, aoTreinar, codigoInicial, fechar }: { aoEntrar: (cod
   const [professor, setProfessor] = useState(true)
   const [robos, setRobos] = useState(3)
   const [info, setInfo] = useState<Awaited<ReturnType<typeof infoMesa>> | null>(null)
+  const [sobre, setSobre] = useState(false)
   const [codigo, setCodigo] = useState(codigoInicial.replace('PIF-', ''))
   const [pin, setPin] = useState('')
   const [precisaPin, setPrecisaPin] = useState(false)
@@ -148,7 +150,7 @@ function Inicio({ aoEntrar, aoTreinar, codigoInicial, fechar }: { aoEntrar: (cod
   return (
     <div class="po-inicio">
       <header class="po-topo">
-        <div><b>🌐 Pif pela internet</b><small>Cada um na sua rede: Wi-Fi ou dados móveis</small></div>
+        <div class="po-marca-topo"><img src={logo} alt="" /><div><b>Pif Royale</b><small>🌐 Pela internet: cada um na sua rede</small></div></div>
         <div class="po-linha">
           <BotaoAjuda topico="geral" rotulo="Regras" />
           {fechar && <button type="button" class="po-x" onClick={fechar} aria-label="Fechar">✕</button>}
@@ -216,6 +218,8 @@ function Inicio({ aoEntrar, aoTreinar, codigoInicial, fechar }: { aoEntrar: (cod
       )}
       {msg && <p class="po-erro">{msg}</p>}
       <p class="po-ajuda">Tudo é em fichas 🪙: o app só conta as fichas de cada um.</p>
+      <button type="button" class="po-credito" onClick={() => setSobre(true)}>♠ Pif Royale · criado por {AUTOR.nome} · ℹ️ Sobre</button>
+      {sobre && <Sobre logo={logo} fechar={() => setSobre(false)} />}
     </div>
   )
 }
@@ -278,6 +282,68 @@ function useMovimentoSuave(container: { current: HTMLElement | null }, chave: st
   }, [chave])
 }
 
+/** Visual da mesa (fica salvo no celular): lista de jogadores ou mesa redonda com cada um no seu lugar. */
+type Visual = 'mesa' | 'lista'
+function lerVisual(): Visual { try { return localStorage.getItem('pif-visual') === 'lista' ? 'lista' : 'mesa' } catch { return 'mesa' } }
+
+/** Mesa redonda: você sempre embaixo, os outros em volta (sentido horário), o ponteiro gira até quem está na vez. */
+function MesaRedonda({ v, h, euId, reacoes, centro, marcasDe }: {
+  v: Visao; h: Visao['mao']; euId: string; reacoes: { id: number; de: string; r: string }[]
+  centro: preact.JSX.Element | null; marcasDe: (j: Visao['jogadores'][number]) => string[]
+}) {
+  const lista = v.jogadores
+  const i0 = Math.max(0, lista.findIndex((j) => j.id === euId))
+  const lugares = [...lista.slice(i0), ...lista.slice(0, i0)]
+  const n = lugares.length
+  const angulo = (i: number) => 90 + (i * 360) / n
+  // de quem é a vez (ou quem está decidindo / abrindo)
+  const alvo = h && h.fase !== 'fim' ? (h.daVez ?? (h.fase === 'dobrar' ? h.proximoId : h.abreId)) : null
+  const iAlvo = alvo ? lugares.findIndex((j) => j.id === alvo) : -1
+  // o ponteiro gira sempre para a frente (sentido horário), sem voltar a volta inteira
+  const giro = useRef(0)
+  if (iAlvo >= 0) {
+    const desejado = angulo(iAlvo) - 90
+    let atual = giro.current
+    const resto = ((desejado - atual) % 360 + 360) % 360
+    atual += resto
+    giro.current = atual
+  }
+  return (
+    <div class="po-redonda">
+      <div class="po-feltro">
+        {iAlvo >= 0 && <div class="po-ponteiro" style={{ transform: `translate(-50%, -50%) rotate(${giro.current}deg)` }}><i /></div>}
+        <div class="po-redonda-centro">
+          {centro ?? <div class="po-redonda-logo">♠<small>{h?.fase === 'fim' ? 'mão encerrada' : 'Pif Royale'}</small></div>}
+          {h && h.fase !== 'fim' && h.valorInicial !== null && <span class="po-redonda-pote">🪙 {dinheiro(h.valor)}</span>}
+        </div>
+      </div>
+      {lugares.map((j, i) => {
+        const a = (angulo(i) * Math.PI) / 180
+        const x = 50 + 44 * Math.cos(a)
+        const y = 50 + 40 * Math.sin(a)
+        const reac = reacoes.filter((r) => r.de === j.id).slice(-1)[0]
+        const marcas = marcasDe(j)
+        const qtd = j.cartas ?? 0
+        const souEu = j.id === euId
+        return (
+          <div key={j.id} class={`po-lugar ${i === iAlvo ? 'po-davez' : ''} ${j.conectado ? '' : 'po-off'} ${souEu ? 'po-eu' : ''} ${y < 50 ? 'po-lugar-cima' : ''}`} style={{ left: `${x}%`, top: `${y}%` }}>
+            {reac && <span class="po-balao" key={reac.id}>{reac.r}</span>}
+            {!souEu && qtd > 0 && (
+              <span class="po-leque-mini" aria-label={`${qtd} cartas`}>
+                {Array.from({ length: Math.min(qtd, 10) }, (_, k) => <i key={k} style={{ rotate: `${(k - (Math.min(qtd, 10) - 1) / 2) * 7}deg` }} />)}
+              </span>
+            )}
+            <span class="po-av">{j.avatar}</span>
+            <span class="po-nome">{souEu ? 'Você' : j.nome}{j.id === v.anfitriaoId ? ' 👑' : ''}</span>
+            <span class={`po-saldo ${j.saldo > 0 ? 'po-pos' : j.saldo < 0 ? 'po-neg' : ''}`}>{dinheiro(j.saldo)}</span>
+            {marcas.slice(0, 2).map((m) => <span class="po-marca" key={m}>{m}</span>)}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 function Mesa({ v, conn, estado, sair, reacoes, treino }: { v: Visao; conn: Conexao; estado: Estado; sair: () => void; reacoes: { id: number; de: string; r: string }[]; treino?: boolean }) {
   const eu = v.eu!
   const h = v.mao
@@ -287,6 +353,8 @@ function Mesa({ v, conn, estado, sair, reacoes, treino }: { v: Visao; conn: Cone
   const [jeito, setJeitoEstado] = useState<Jeito>(lerJeito)
   const setJeito = (j: Jeito) => { setJeitoEstado(j); try { localStorage.setItem('pif-mao-jeito', j) } catch { /* nada */ } }
   const [ajuda, setAjuda] = useState<Topico | null>(null)
+  const [visual, setVisualEstado] = useState<Visual>(lerVisual)
+  const setVisual = (x: Visual) => { setVisualEstado(x); try { localStorage.setItem('pif-visual', x) } catch { /* nada */ } }
   const [tutorial, setTutorial] = useState(false)
   const nome = (id: string | null | undefined) => v.jogadores.find((j) => j.id === id)?.nome ?? '?'
   const [ordem, setOrdem] = useState<string[]>([])
@@ -432,11 +500,30 @@ function Mesa({ v, conn, estado, sair, reacoes, treino }: { v: Visao; conn: Cone
 
   async function convidar() {
     const link = `${SERVIDOR}/?mesa=${v.codigo}`
-    const texto = `🃏 Bora jogar Pif pela internet! Mesa ${v.codigo}.\n\nTem o app Pif da Mesa? Toque em "Jogar pela internet" e digite o código ${v.codigo.replace('PIF-', '')}.\nNão tem? Abra o link no navegador:\n${link}\n\nQuer o app (Android)? ${SERVIDOR}/baixar${v.temPin ? '\n\n(Peça o PIN para quem criou a mesa.)' : ''}`
+    const texto = `🃏 Bora jogar Pif pela internet! Mesa ${v.codigo}.\n\nTem o app Pif Royale? Toque em "Jogar pela internet" e digite o código ${v.codigo.replace('PIF-', '')}.\nNão tem? Abra o link no navegador:\n${link}\n\nQuer o app (Android)? ${SERVIDOR}/baixar${v.temPin ? '\n\n(Peça o PIN para quem criou a mesa.)' : ''}`
     try { if (navigator.share) { await navigator.share({ text: texto }); return } } catch { /* cancelou */ }
     try { await navigator.clipboard.writeText(texto) } catch { /* sem área de transferência */ }
     location.href = `https://wa.me/?text=${encodeURIComponent(texto)}`
   }
+
+  const marcasDe = (j: Visao['jogadores'][number]) => [
+    h && h.fase !== 'fim' && h.abreId === j.id && 'abre',
+    h?.compradorId === j.id && '🌑 escuro',
+    h?.dobrouId === j.id && '✌️ dobrou',
+    h && h.decisoes[j.id] === 'fora' && 'fora',
+    h?.castigados?.includes(j.id) && '🙊 errou',
+    !j.sentado && 'assistindo',
+    !j.conectado && 'sem sinal',
+  ].filter(Boolean) as string[]
+  const centroMesa = h && (h.fase === 'jogo' || h.fase === 'dobrar' || h.fase === 'decidir') ? (
+        <div class="po-centro">
+          <Verso qtd={h.monteQtd} ativo={monteAtivo} onClick={monteAtivo ? () => agir({ tipo: 'comprar', de: 'monte' }) : undefined} />
+          <div class="po-lixo">
+            {h.lixoTopo ? <CartaV key={(h.lixoTopo as Carta).id} entra="cair" c={h.lixoTopo as Carta} onClick={monteAtivo ? () => agir({ tipo: 'comprar', de: 'lixo' }) : undefined} /> : <span class="po-vazio">lixo</span>}
+            <small>{h.reivindicacao ? `${nome(h.reivindicacao.de)} jogou fora` : 'lixo'}</small>
+          </div>
+        </div>
+  ) : null
 
   return (
     <div class="po-mesa">
@@ -450,16 +537,10 @@ function Mesa({ v, conn, estado, sair, reacoes, treino }: { v: Visao; conn: Cone
         </div>
       </header>
 
+      {visual === 'mesa' ? <MesaRedonda v={v} h={h} euId={eu.id} reacoes={reacoes} centro={centroMesa} marcasDe={marcasDe} /> : (
       <div class="po-jogadores">
         {v.jogadores.map((j) => {
-          const marcas = [
-            h && h.fase !== 'fim' && h.abreId === j.id && 'abre',
-            h?.compradorId === j.id && '🌑 escuro',
-            h?.dobrouId === j.id && '✌️ dobrou',
-            h && h.decisoes[j.id] === 'fora' && 'fora',
-            h?.castigados?.includes(j.id) && '🙊 errou a batida',
-            !j.sentado && 'assistindo',
-          ].filter(Boolean)
+          const marcas = marcasDe(j)
           const reac = reacoes.filter((r) => r.de === j.id).slice(-1)[0]
           return (
             <div key={j.id} class={`po-jog ${h?.daVez === j.id ? 'po-davez' : ''} ${j.conectado ? '' : 'po-off'} ${j.id === eu.id ? 'po-eu' : ''}`}>
@@ -469,11 +550,11 @@ function Mesa({ v, conn, estado, sair, reacoes, treino }: { v: Visao; conn: Cone
               <span class={`po-saldo ${j.saldo > 0 ? 'po-pos' : j.saldo < 0 ? 'po-neg' : ''}`}>{dinheiro(j.saldo)}</span>
               {j.cartas !== null && <span class="po-qtd">🂠 {j.cartas}</span>}
               {marcas.map((m) => <span class="po-marca" key={String(m)}>{m}</span>)}
-              {!j.conectado && <span class="po-marca">sem sinal</span>}
             </div>
           )
         })}
       </div>
+      )}
 
       <div class="po-status">
         <b>{titulo}</b>
@@ -481,15 +562,7 @@ function Mesa({ v, conn, estado, sair, reacoes, treino }: { v: Visao; conn: Cone
         <Prazo prazo={h?.prazo} total={totalPrazo} agora={conn.agora} />
       </div>
 
-      {h && (h.fase === 'jogo' || h.fase === 'dobrar' || h.fase === 'decidir') && (
-        <div class="po-centro">
-          <Verso qtd={h.monteQtd} ativo={monteAtivo} onClick={monteAtivo ? () => agir({ tipo: 'comprar', de: 'monte' }) : undefined} />
-          <div class="po-lixo">
-            {h.lixoTopo ? <CartaV key={(h.lixoTopo as Carta).id} entra="cair" c={h.lixoTopo as Carta} onClick={monteAtivo ? () => agir({ tipo: 'comprar', de: 'lixo' }) : undefined} /> : <span class="po-vazio">lixo</span>}
-            <small>{h.reivindicacao ? `${nome(h.reivindicacao.de)} jogou fora` : 'lixo'}</small>
-          </div>
-        </div>
-      )}
+      {visual === 'lista' && centroMesa}
 
       {painel}
 
@@ -509,7 +582,7 @@ function Mesa({ v, conn, estado, sair, reacoes, treino }: { v: Visao; conn: Cone
       </div>
       {painelReacao && <div class="po-reacoes" data-pif-fechar="1">{REACOES.map((r) => <button type="button" key={r} onClick={() => { conn.reagir(r); setPainelReacao(false) }}>{r}</button>)}</div>}
       {verLog && <Historico v={v} fechar={() => setVerLog(false)} />}
-      {menu && <Menu v={v} conn={conn} fechar={() => setMenu(false)} treino={treino} jeito={jeito} setJeito={setJeito} abrirTutorial={() => { setMenu(false); setTutorial(true) }} />}
+      {menu && <Menu v={v} conn={conn} fechar={() => setMenu(false)} treino={treino} jeito={jeito} setJeito={setJeito} abrirTutorial={() => { setMenu(false); setTutorial(true) }} visual={visual} setVisual={setVisual} />}
       {ajuda && <Ajuda topico={ajuda} fechar={() => setAjuda(null)} abrirTutorial={() => setTutorial(true)} />}
       {tutorial && <Tutorial fim={() => setTutorial(false)} />}
     </div>
@@ -542,12 +615,13 @@ function Historico({ v, fechar }: { v: Visao; fechar: () => void }) {
   )
 }
 
-function Menu({ v, conn, fechar, treino, jeito, setJeito, abrirTutorial }: { v: Visao; conn: Conexao; fechar: () => void; treino?: boolean; jeito: Jeito; setJeito: (j: Jeito) => void; abrirTutorial: () => void }) {
+function Menu({ v, conn, fechar, treino, jeito, setJeito, abrirTutorial, visual, setVisual }: { v: Visao; conn: Conexao; fechar: () => void; treino?: boolean; jeito: Jeito; setJeito: (j: Jeito) => void; abrirTutorial: () => void; visual: Visual; setVisual: (x: Visual) => void }) {
   const eu = v.eu!
   const h = v.mao
   const emMao = Boolean(h && h.fase !== 'fim')
   const [msg, setMsg] = useState('')
   const [confirmar, setConfirmar] = useState<null | { texto: string; fazer: () => void }>(null)
+  const [sobre, setSobre] = useState(false)
   const arquivo = useRef<HTMLInputElement>(null)
   const agir = (a: Acao) => { conn.acao(a); fechar() }
 
@@ -573,10 +647,18 @@ function Menu({ v, conn, fechar, treino, jeito, setJeito, abrirTutorial }: { v: 
         ) : (<>
           <div class="po-avatares">{AVATARES.map((a) => <button type="button" key={a} class={a === eu.avatar ? 'po-on' : ''} onClick={() => conn.acao({ tipo: 'avatar', avatar: a })}>{a}</button>)}</div>
           <TamanhoLetra />
+          <div class="po-campo">Visual da mesa
+            <div class="po-modos po-modos-2">
+              <button type="button" class={visual === 'mesa' ? 'po-on' : ''} onClick={() => setVisual('mesa')}><b>🟢 Mesa redonda</b><small>Todo mundo no seu lugar, girando a vez</small></button>
+              <button type="button" class={visual === 'lista' ? 'po-on' : ''} onClick={() => setVisual('lista')}><b>📋 Lista</b><small>Jogadores em cartões, mais simples</small></button>
+            </div>
+          </div>
           <div class="po-campo">Jeito de segurar as cartas
             <div class="po-modos po-modos-3">{JEITOS.map((j) => <button type="button" key={j.id} class={jeito === j.id ? 'po-on' : ''} onClick={() => setJeito(j.id)}><b>{j.nome}</b><small>{j.desc}</small></button>)}</div>
           </div>
           <button type="button" class="po-btn po-fraco" onClick={abrirTutorial}>📖 Ver o tutorial de novo</button>
+          <button type="button" class="po-btn po-fraco" onClick={() => setSobre(true)}>ℹ️ Sobre o Pif Royale (criado por {AUTOR.nome})</button>
+          {sobre && <Sobre logo={logo} fechar={() => setSobre(false)} />}
           {!emMao || !h!.participantes.includes(eu.id) ? (
             <button type="button" class="po-btn" onClick={() => agir({ tipo: eu.sentado ? 'levantar' : 'sentar' })}>{eu.sentado ? '👀 Só assistir (sair das próximas mãos)' : '🪑 Sentar para jogar'}</button>
           ) : null}
@@ -627,7 +709,7 @@ function ResumoNoite({ r, sair, novaMesa }: { r: Resumo; sair: () => void; novaM
         {!r.saldos.length && <p class="po-info">Nenhuma mão foi jogada nesta mesa.</p>}
         <ol class="po-podio">{r.saldos.map((s, i) => <li key={s.nome}><span>{i < 3 && s.centavos > 0 ? ['🥇', '🥈', '🥉'][i] : `${i + 1}º`} {s.avatar} {s.nome}</span><b class={s.centavos > 0 ? 'po-pos' : s.centavos < 0 ? 'po-neg' : ''}>{dinheiro(s.centavos)}</b></li>)}</ol>
       </section>
-      {r.acertos.length > 0 && <section class="po-card"><h3>Quem acerta com quem</h3><ul>{r.acertos.map((a, i) => <li key={i}>{a.de} → {a.para}: <b>{dinheiro(a.centavos)}</b></li>)}</ul><p class="po-ajuda">Só anotação: o app não cobra nem paga nada.</p></section>}
+      {r.acertos.length > 0 && <section class="po-card"><h3>Quem passa fichas para quem</h3><ul>{r.acertos.map((a, i) => <li key={i}>{a.de} → {a.para}: <b>{dinheiro(a.centavos)}</b></li>)}</ul><p class="po-ajuda">Só um placar de fichas.</p></section>}
       {r.maos > 0 && <section class="po-card"><ul>
         {r.maiorMao && <li>🪙 Maior mão: <b>{r.maiorMao.nome}</b> levou {dinheiro(r.maiorMao.centavos)} (mão {r.maiorMao.numero})</li>}
         {r.maisBateu && <li>🏆 Mais bateu: <b>{r.maisBateu.nome}</b> ({r.maisBateu.vezes}x)</li>}
@@ -742,7 +824,19 @@ function abrir(opcoes: { codigo?: string; sozinha?: boolean } = {}) {
   render(<App fechar={fecharTudo} codigoInicial={codigo} />, raiz)
 }
 
-;(window as unknown as { PifOnline: unknown }).PifOnline = { abrir, servidor: SERVIDOR, gerarImagem }
+/** Abre a tela "Sobre" por cima de qualquer tela (usado nas Configurações do app). */
+function abrirSobre() {
+  if (!document.getElementById('pif-online-estilo')) {
+    const st = document.createElement('style'); st.id = 'pif-online-estilo'; st.textContent = estilo; document.head.appendChild(st)
+  }
+  const caixa = document.createElement('div')
+  caixa.id = 'pif-online'
+  caixa.className = 'po-sobre-solto'
+  document.body.appendChild(caixa)
+  render(<div class="po-raiz po-raiz-solta"><Sobre logo={logo} fechar={() => { render(null, caixa); caixa.remove() }} /></div>, caixa)
+}
+
+;(window as unknown as { PifOnline: unknown }).PifOnline = { abrir, sobre: abrirSobre, servidor: SERVIDOR, gerarImagem }
 // O QR code da foto da mesa do Wi-Fi (foto-wifi.js) usa as mesmas bibliotecas.
 Object.assign(window, { PifQrcode: qrcode, PifJsQR: jsQR })
 // Página do navegador (sem o app): abre direto.

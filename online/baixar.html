@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#1B402D">
-<title>Baixar o Pif da Mesa</title>
-<meta name="description" content="Baixe o Pif da Mesa para Android: jogue Pif com os amigos, na mesma mesa ou cada um na sua casa. Tudo em fichas.">
+<title>Baixar o Pif Royale</title>
+<meta name="description" content="Baixe o Pif Royale para Android: jogue Pif com os amigos, na mesma mesa ou cada um na sua casa. Tudo em fichas.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♠</text></svg>">
 <style>
   :root { --verde: #1b402d; --verde2: #173826; --ouro: #e9c46a; --creme: #fffdf5; }
@@ -17,7 +17,9 @@
   .cartas span { display: inline-block; background: var(--creme); color: #1c1c1c; border-radius: 8px; width: 46px; height: 64px; line-height: 64px; font-size: 30px; box-shadow: 0 4px 10px #0007; transform: rotate(var(--r)); }
   .cartas span.v { color: #c1121f; }
   h1 { font-family: Georgia, "Times New Roman", serif; font-size: 34px; margin: 10px 0 4px; }
-  h1 i { font-style: normal; font-weight: 400; color: #c9dccb; }
+  .logo { width: 150px; height: auto; border-radius: 22px; box-shadow: 0 10px 26px #000a, 0 0 0 2px #e9c46a55; }
+  .autor { margin: -2px 0 10px; color: #c9dccb; }
+  h1 { color: var(--ouro); letter-spacing: .5px; }
   .sub { color: #d8e6db; margin: 0 0 22px; line-height: 1.45; }
   .baixar { display: block; text-align: center; text-decoration: none; background: var(--ouro); color: var(--verde); font-weight: 900; font-size: 20px; padding: 18px; border-radius: 18px; box-shadow: 0 8px 24px #0006; }
   .baixar small { display: block; font-weight: 600; font-size: 13px; opacity: .8; margin-top: 2px; }
@@ -38,12 +40,13 @@
 <body>
 <main>
   <div class="topo">
-    <div class="cartas"><span style="--r:-10deg">♠</span><span class="v" style="--r:-3deg">♥</span><span class="v" style="--r:4deg">♦</span><span style="--r:11deg">♣</span></div>
-    <h1>Pif <i>da Mesa</i></h1>
+    <img class="logo" src="/logo.webp" alt="Logo do Pif Royale" width="150" height="217">
+    <h1>Pif Royale</h1>
+    <p class="autor">criado por <b>Tom7D</b></p>
     <p class="sub">Jogue Pif com os amigos: na mesma mesa ou cada um na sua casa, pela internet.<br>Tudo em <b class="ouro">fichas 🪙</b>. Grátis e sem cadastro.</p>
   </div>
 
-  <a class="baixar" id="baixar" href="https://github.com/Tom7d/Pif/releases/latest/download/PifDaMesa.apk">📲 Baixar para Android<small>arquivo .apk · uns 330 KB</small></a>
+  <a class="baixar" id="baixar" href="https://github.com/Tom7d/Pif/releases/latest/download/PifRoyale.apk">📲 Baixar para Android<small>arquivo .apk · menos de 1 MB</small></a>
   <p class="versao" id="versao"></p>
   <a class="outro" href="/">🌐 Não quer instalar? Jogue pelo navegador (iPhone também)</a>
 
@@ -51,10 +54,10 @@
     <h2>Como instalar (1 minuto)</h2>
     <ol>
       <li>Toque em <b class="ouro">Baixar para Android</b>. Se o navegador perguntar, toque em <b>Baixar mesmo assim</b>.</li>
-      <li>Quando terminar, toque em <b>Abrir</b> (ou abra o arquivo <b>PifDaMesa.apk</b> na pasta Downloads).</li>
+      <li>Quando terminar, toque em <b>Abrir</b> (ou abra o arquivo <b>PifRoyale.apk</b> na pasta Downloads).</li>
       <li>Se aparecer <b>"Instalar apps desconhecidos"</b>, toque em <b>Configurações</b>, ligue <b>Permitir desta fonte</b> e volte.</li>
       <li>Toque em <b>Instalar</b>. Se o Play Protect avisar, toque em <b>Mais detalhes → Instalar mesmo assim</b>.</li>
-      <li>Pronto! Abra o <b>Pif da Mesa</b> e toque em <b>❓</b> para ver as regras.</li>
+      <li>Pronto! Abra o <b>Pif Royale</b> e toque em <b>❓</b> para ver as regras.</li>
     </ol>
     <p class="aviso">O app só pede acesso à internet. Ele não lê seus contatos, fotos nem nada do celular.</p>
   </section>
@@ -72,7 +75,7 @@
     <div class="qr"><div>__QR__</div><p>Aponte a câmera do celular para o código ou mande este endereço:<br><b class="ouro">pif-da-mesa.tom7d.workers.dev/baixar</b></p></div>
   </section>
 
-  <footer>Feito por Tom7D · O app só conta fichas: não tem dinheiro, pagamento nem cobrança.</footer>
+  <footer>Pif Royale · criado por Tom7D · <a href="https://www.tiktok.com/@tom7rs" style="color:#e9c46a">TikTok @tom7rs</a> · Discord: tom7d<br>O app só conta fichas: não tem dinheiro, pagamento nem cobrança.</footer>
 </main>
 <script>
   // Mostra a versão mais nova (se o GitHub responder). O botão funciona mesmo sem isso.

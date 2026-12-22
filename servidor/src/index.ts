@@ -76,7 +76,7 @@ export default {
     }
 
     if (env.ASSETS) return env.ASSETS.fetch(req)
-    return new Response('Pif da Mesa', { status: 404 })
+    return new Response('Pif Royale', { status: 404 })
   },
 }
 

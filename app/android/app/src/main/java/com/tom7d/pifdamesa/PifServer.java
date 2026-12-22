@@ -593,7 +593,7 @@ public final class PifServer {
         File page = new File(args[1]);
         PifServer server = new PifServer(new File(args[0]), () -> Files.readAllBytes(page.toPath()), args.length > 2 ? Integer.parseInt(args[2]) : 8080);
         server.start();
-        System.out.println("Pif da Mesa ouvindo na porta " + server.port() + " " + lanAddresses());
+        System.out.println("Pif Royale ouvindo na porta " + server.port() + " " + lanAddresses());
         Thread.currentThread().join();
     }
 }

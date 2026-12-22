@@ -168,6 +168,8 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "../../saida/PifDaMesa-$VERSAO.apk"
           cp app/build/outputs/bundle/release/app-release.aab "../../saida/PifDaMesa-$VERSAO.aab"
           # Nome fixo também, para o link da página de download sempre baixar a versão mais nova.
+          # (PifDaMesa.apk continua existindo para os links antigos.)
+          cp app/build/outputs/apk/release/app-release.apk "../../saida/PifRoyale.apk"
           cp app/build/outputs/apk/release/app-release.apk "../../saida/PifDaMesa.apk"
           ls -la ../../saida
 
@@ -203,12 +205,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SERVIDOR_URL: ${{ needs.servidor.outputs.url || vars.SERVIDOR_URL || 'https://pif-da-mesa.tom7d.workers.dev' }}
         run: |
-          notas="Pif da Mesa $VERSAO
+          notas="Pif Royale $VERSAO
 
-          - Baixe o arquivo **PifDaMesa.apk** (ou PifDaMesa-$VERSAO.apk) pelo celular e instale.
+          - Baixe o arquivo **PifRoyale.apk** pelo celular e instale.
           - Passo a passo: https://pif-da-mesa.tom7d.workers.dev/baixar
           - O .aab é só para a Play Store (não instala direto).
           - Mesa pela internet: ${SERVIDOR_URL:-servidor ainda não configurado}"
           # Se rodar de novo a mesma versão, só troca os arquivos.
-          gh release create "v$VERSAO" saida/* --title "Pif da Mesa $VERSAO" --notes "$notas" --latest \
+          gh release create "v$VERSAO" saida/* --title "Pif Royale $VERSAO" --notes "$notas" --latest \
             || gh release upload "v$VERSAO" saida/* --clobber

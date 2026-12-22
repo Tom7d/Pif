@@ -14,7 +14,7 @@ await build({
   target: ['es2020', 'chrome80'],
   jsx: 'automatic',
   jsxImportSource: 'preact',
-  loader: { '.css': 'text' },
+  loader: { '.css': 'text', '.webp': 'dataurl' },
   define: { __PIF_SERVIDOR__: JSON.stringify(servidor) },
   outfile: 'dist/online.js',
   legalComments: 'none',
@@ -22,7 +22,7 @@ await build({
 writeFileSync('dist/index.html', `<!doctype html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#1B402D"><title>Pif da Mesa · pela internet</title>
+<meta name="theme-color" content="#1B402D"><title>Pif Royale · pela internet</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>♠</text></svg>">
 <style>html,body{margin:0;background:#1b402d}</style>
 </head><body><script>window.PIF_SOZINHA=true</script><script src="online.js"></script></body></html>
@@ -32,5 +32,6 @@ const qr = qrcode(0, 'M')
 qr.addData('https://pif-da-mesa.tom7d.workers.dev/baixar')
 qr.make()
 mkdirSync('dist/baixar', { recursive: true })
+writeFileSync('dist/logo.webp', readFileSync('logo.webp'))
 writeFileSync('dist/baixar/index.html', readFileSync('baixar.html', 'utf8').replace('__QR__', qr.createSvgTag({ cellSize: 4, margin: 0, scalable: true })))
 console.log('ok: dist/online.js', servidor ? `(servidor ${servidor})` : '(servidor = endereço da página)')

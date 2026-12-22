@@ -36,7 +36,7 @@ export function gerarImagem(r: Resumo): string {
     r.maisBateu && `🏆 Mais bateu: ${r.maisBateu.nome} (${r.maisBateu.vezes}x)`,
     r.maisComprouEscuro && `🌑 Mais comprou no escuro: ${r.maisComprouEscuro.nome} (${r.maisComprouEscuro.vezes}x)`,
   ].filter(Boolean) as string[]
-  const altura = 300 + linhas * 92 + (r.acertos.length ? 90 + r.acertos.length * 56 : 0) + 20 + curiosidades.length * 48 + 420
+  const altura = 300 + linhas * 92 + (r.acertos.length ? 90 + r.acertos.length * 56 : 0) + 20 + curiosidades.length * 48 + 480
   const cv = document.createElement('canvas')
   cv.width = L
   cv.height = altura
@@ -47,11 +47,11 @@ export function gerarImagem(r: Resumo): string {
   grad.addColorStop(0, '#1f4a34'); grad.addColorStop(1, '#14301f')
   g.fillStyle = grad; g.fillRect(0, 0, L, altura)
   g.fillStyle = '#e9c46a'; g.font = `bold 64px ${fonte}`; g.textAlign = 'center'
-  g.fillText('♠ Pif da Mesa', L / 2, 110)
+  g.fillText('♠ Pif Royale', L / 2, 110)
   g.fillStyle = '#d9e6dc'; g.font = `32px ${fonte}`
   const quando = new Date(r.data)
   g.fillText(`${r.nome} · ${quando.toLocaleDateString('pt-BR')} · ${r.maos} mãos · mesa ${r.codigo}`, L / 2, 170)
-  g.fillText('Resultado da noite (só anotação, ninguém pagou pelo app)', L / 2, 220)
+  g.fillText('Placar de fichas da noite', L / 2, 220)
   let y = 300
   g.textAlign = 'left'
   r.saldos.forEach((s, i) => {
@@ -68,7 +68,7 @@ export function gerarImagem(r: Resumo): string {
   })
   if (r.acertos.length) {
     y += 30
-    g.fillStyle = '#e9c46a'; g.font = `bold 38px ${fonte}`; g.fillText('Quem acerta com quem', 70, y); y += 60
+    g.fillStyle = '#e9c46a'; g.font = `bold 38px ${fonte}`; g.fillText('Quem passa fichas para quem', 70, y); y += 60
     g.fillStyle = '#fff'; g.font = `34px ${fonte}`
     for (const a of r.acertos) { g.fillText(`${a.de} → ${a.para}: ${dinheiro(a.centavos)}`, 90, y); y += 56 }
   }
@@ -82,7 +82,7 @@ export function gerarImagem(r: Resumo): string {
   const n = qr.getModuleCount()
   const cel = Math.floor(300 / (n + 8))
   const tam = cel * (n + 8)
-  const qy = altura - tam - 40
+  const qy = altura - tam - 100
   g.fillStyle = '#fff'; g.fillRect(60, qy, tam, tam)
   g.fillStyle = '#000'
   for (let a = 0; a < n; a += 1) for (let b = 0; b < n; b += 1) if (qr.isDark(a, b)) g.fillRect(60 + (b + 4) * cel, qy + (a + 4) * cel, cel, cel)
@@ -90,6 +90,11 @@ export function gerarImagem(r: Resumo): string {
   g.fillText('Continuar numa mesa nova', 60 + tam + 40, qy + 70)
   g.fillStyle = '#d9e6dc'; g.font = `28px ${fonte}`
   ;['Na mesa nova, quem criou toca em', '📷 Saldos da foto e escolhe esta', 'imagem: cada um começa com o', 'saldo desta noite.'].forEach((t, i) => g.fillText(t, 60 + tam + 40, qy + 124 + i * 40))
+  // marca d'água: nome do jogo, autor e onde baixar
+  g.fillStyle = '#0c1611aa'; g.fillRect(0, altura - 64, L, 64)
+  g.textAlign = 'center'; g.fillStyle = '#e9c46a'; g.font = `bold 28px ${fonte}`
+  g.fillText('♠ Pif Royale · por Tom7D · pif-da-mesa.tom7d.workers.dev/baixar', L / 2, altura - 22)
+  g.textAlign = 'left'
   return cv.toDataURL('image/png')
 }
 
@@ -115,7 +120,7 @@ export function lerFoto(arquivo: File): Promise<DadosFoto> {
           }
         }
       }
-      erro(new Error('Não achei o QR code do Pif da Mesa nessa foto. Use a foto do resultado que o app gera no fim da mesa.'))
+      erro(new Error('Não achei o QR code do Pif Royale nessa foto. Use a foto do resultado que o app gera no fim da mesa.'))
     }
     img.onerror = () => { URL.revokeObjectURL(url); erro(new Error('Não consegui abrir essa imagem.')) }
     img.src = url

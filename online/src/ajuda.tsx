@@ -89,7 +89,7 @@ const SECOES: { id: Topico; titulo: string; texto: preact.JSX.Element }[] = [
   {
     id: 'botoes', titulo: '📱 Botões do app',
     texto: <>
-      <p><b>☰ Menu:</b> avatar, tamanho da letra, jeito de segurar as cartas, tutorial e (para quem criou a mesa) opções, tirar alguém e encerrar.</p>
+      <p><b>☰ Menu:</b> avatar, tamanho da letra, visual da mesa (redonda ou lista), jeito de segurar as cartas, tutorial e (para quem criou a mesa) opções, tirar alguém e encerrar.</p>
       <p><b>😀 Reagir:</b> manda um emoji ou frase para a mesa. <b>📜 Histórico:</b> as mãos da noite e o que aconteceu.</p>
       <p>Fora da sua vez, toque em duas cartas para trocar de lugar.</p>
     </>,
@@ -153,7 +153,7 @@ const marcarVisto = () => { try { localStorage.setItem(CHAVE_TUTORIAL, '1') } ca
 
 const PASSOS: { alvo: string; titulo: string; texto: string }[] = [
   { alvo: '', titulo: '👋 Bem-vindo ao Pif!', texto: 'Vou te mostrar a mesa em poucos passos. Se já sabe jogar, é só tocar em "Pular".' },
-  { alvo: '.po-jogadores', titulo: 'Os jogadores', texto: 'Aqui ficam todos da mesa, com as fichas de cada um. Quem está na vez fica com a borda amarela.' },
+  { alvo: '.po-redonda, .po-jogadores', titulo: 'A mesa e os jogadores', texto: 'Cada um no seu lugar, com as fichas e as cartas na mão. Você fica embaixo. O ponteiro dourado gira até quem está na vez (no ☰ Menu dá para trocar para a lista).' },
   { alvo: '.po-status', titulo: 'O que está acontecendo', texto: 'Este quadro diz de quem é a vez, o valor da mão e o tempo que falta para jogar.' },
   { alvo: '.po-verso', titulo: 'O monte', texto: 'Na sua vez, toque aqui para comprar uma carta virada para baixo.' },
   { alvo: '.po-lixo', titulo: 'O lixo', texto: 'Ou pegue a carta de cima do lixo. Quando alguém joga fora uma carta que completa seus jogos, você pode bater com ela.' },
@@ -195,6 +195,33 @@ export function Tutorial({ fim }: { fim: () => void }) {
           {i > 0 && <button type="button" class="po-btn po-fraco" onClick={() => setI(i - 1)}>← Voltar</button>}
           <button type="button" class="po-btn po-prim" onClick={proximo}>{i + 1 >= PASSOS.length ? 'Começar a jogar' : 'Próximo →'}</button>
         </div>
+      </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------------- sobre
+
+export const AUTOR = { nome: 'Tom7D', tiktok: 'tom7rs', discord: 'tom7d', baixar: 'https://pif-da-mesa.tom7d.workers.dev/baixar' }
+
+/** Quem fez o jogo, versão e contatos. */
+export function Sobre({ logo, fechar }: { logo: string; fechar: () => void }) {
+  const [copiado, setCopiado] = useState(false)
+  const versao = (window as unknown as { PIF_VERSAO?: string }).PIF_VERSAO
+  async function copiarDiscord() {
+    try { await navigator.clipboard.writeText(AUTOR.discord); setCopiado(true); setTimeout(() => setCopiado(false), 2000) } catch { /* sem área de transferência */ }
+  }
+  return (
+    <div class="po-fundo" data-pif-modal="1" onClick={fechar}>
+      <div class="po-folha po-sobre" onClick={(e) => e.stopPropagation()}>
+        <div class="po-linha po-ajuda-topo"><h3>ℹ️ Sobre</h3><button type="button" class="po-x" onClick={fechar} aria-label="Fechar">✕</button></div>
+        <img class="po-sobre-logo" src={logo} alt="Pif Royale" />
+        <h2 class="po-sobre-nome">Pif Royale</h2>
+        <p class="po-sobre-autor">criado por <b>{AUTOR.nome}</b>{versao ? ` · versão ${versao}` : ''}</p>
+        <a class="po-btn po-sobre-link" href={`https://www.tiktok.com/@${AUTOR.tiktok}`} target="_blank" rel="noopener">🎵 TikTok · @{AUTOR.tiktok} (lives)</a>
+        <button type="button" class="po-btn po-sobre-link" onClick={copiarDiscord}>💬 Discord · {AUTOR.discord} {copiado ? '✓ copiado' : '(tocar para copiar)'}</button>
+        <a class="po-btn po-sobre-link" href={AUTOR.baixar} target="_blank" rel="noopener">📲 Baixar o app / mandar para os amigos</a>
+        <p class="po-ajuda">Jogo de Pif com 2 baralhos, para jogar com os amigos na mesma mesa ou pela internet. Tudo em fichas: não tem dinheiro, pagamento nem cobrança.</p>
       </div>
     </div>
   )

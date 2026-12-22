@@ -29,7 +29,9 @@ window.pifFichas = function (n) {
     '.pif-letra button{min-width:48px;padding:8px 12px;border-radius:10px;border:1px solid #1b402d44;background:#fff;color:#1b402d;font:800 16px system-ui,sans-serif}',
     '[data-theme=escuro] .pif-letra button{background:#2a332b;color:#e6eee8;border-color:#ffffff2a}',
     '.pif-letra button.on{background:#1b402d;color:#fff}',
-    '.pif-letra span{min-width:52px;text-align:center;font-weight:800}'
+    '.pif-letra span{min-width:52px;text-align:center;font-weight:800}',
+    '.pif-credito{display:block;margin:10px auto 0;border:0;background:none;color:inherit;opacity:.7;font:600 12px system-ui,sans-serif;text-decoration:underline dotted;cursor:pointer}',
+    '.pif-sobre-config{margin-top:14px}'
   ].join('\n')
   function porCss() {
     if (document.getElementById('pif-tema-escuro')) return
@@ -126,11 +128,36 @@ window.pifFichas = function (n) {
 
   // (O voltar do Android/navegador agora fica em online/src/voltar.ts: window.pifVoltar)
 
+  // ---------- crédito e "Sobre" (criado por Tom7D) ----------
+  function botaoSobre(classe, texto) {
+    var b = document.createElement('button')
+    b.type = 'button'
+    b.className = classe
+    b.textContent = texto
+    b.addEventListener('click', function () { if (window.PifOnline && window.PifOnline.sobre) window.PifOnline.sobre() })
+    return b
+  }
+  function porCreditos() {
+    if (!window.PifOnline || !window.PifOnline.sobre) return
+    // Configurações: botão "Sobre" no fim do painel
+    var painel = document.querySelector('.settings-panel')
+    if (painel && !painel.querySelector('.pif-sobre-config')) painel.appendChild(botaoSobre('button button-secondary full-button pif-sobre-config', 'ℹ️ Sobre o Pif Royale · criado por Tom7D'))
+    // Tela inicial: crédito discreto no rodapé
+    var tudo = document.querySelectorAll('p,small,span,div')
+    for (var i = 0; i < tudo.length; i++) {
+      var el = tudo[i]
+      if (el.childElementCount === 0 && /ficam salvos no celular do anfitri/.test(el.textContent || '') && !(el.nextElementSibling && el.nextElementSibling.classList.contains('pif-credito'))) {
+        el.parentElement.insertBefore(botaoSobre('pif-credito', '♠ Pif Royale · criado por Tom7D · ℹ️ Sobre'), el.nextSibling)
+        break
+      }
+    }
+  }
+
   var agendado = false
   function agendar() {
     if (agendado) return
     agendado = true
-    setTimeout(function () { agendado = false; limpar(); conferir(); porLetraNasConfig() }, 250)
+    setTimeout(function () { agendado = false; limpar(); conferir(); porLetraNasConfig(); porCreditos() }, 250)
   }
   function iniciar() {
     porCss()

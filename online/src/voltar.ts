@@ -3,7 +3,7 @@
 // Regra combinada com o Tom: todo voltar que SAI de uma tela pergunta antes.
 // - Janela, menu, ajuda, tutorial ou painel aberto: só fecha (não sai de lugar nenhum).
 // - Sair de uma tela (mesa, histórico, configurações, treino...): pergunta "Voltar para ...?".
-// - Na tela inicial: o app pergunta se quer sair do Pif da Mesa.
+// - Na tela inicial: o app pergunta se quer sair do Pif Royale.
 //
 // window.pifVoltar() devolve:
 //   'ok'                 → já fez (fechou algo)
@@ -96,7 +96,7 @@ function prenderVoltarDoNavegador() {
       if (window.confirm(r.slice('perguntar|'.length))) pifVoltarSim()
       else pendente = null
     } else if (r === '') {
-      if (window.confirm('Sair do Pif da Mesa?')) { history.back(); return }
+      if (window.confirm('Sair do Pif Royale?')) { history.back(); return }
     }
     try { history.pushState({ pif: 1 }, '') } catch { /* nada */ }
   })

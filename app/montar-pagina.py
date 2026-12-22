@@ -37,6 +37,7 @@ for parte in (online, foto, tema, dados):
 # 1 real da versão antiga = 1 ficha. Só muda o que aparece; as contas são as mesmas.
 # ======================================================================
 import re
+import json
 FICHAS_JS = 'window.pifFichas'
 antes_fichas = s.count('R$')
 # formatadores de moeda (Intl ... BRL)
@@ -83,6 +84,16 @@ if sobrou:
     sys.exit(1)
 print('fichas: %d "R$" trocados (%d formatadores, %d textos)' % (antes_fichas, n_intl, n_tpl))
 
+
+# ======================================================================
+# NOME NOVO: "Pif Royale" (dez/2026). Só o que aparece para as pessoas; nomes internos ficam iguais.
+# ======================================================================
+s = s.replace('brand-light`,children:` da mesa`', 'brand-light`,children:` Royale`')
+s = s.replace('Pif da Mesa', 'Pif Royale').replace('Pif da mesa', 'Pif Royale').replace('PIF DA MESA', 'PIF ROYALE')
+s = re.sub(r'<title>[^<]*</title>', '<title>Pif Royale</title>', s, count=1)
+# marca d'água na foto do fim da noite (mesa do Wi-Fi): "Gerado pelo Pif Royale" ganha o autor e o link
+s = s.replace('`Gerado pelo Pif Royale`', '`Pif Royale · por Tom7D · pif-da-mesa.tom7d.workers.dev/baixar`')
+
 T = [
     # --- botão da mesa pela internet na tela inicial ---
     ('(0,G.jsx)(`p`,{className:`gate-copy`,children:`Abra uma sala, convide os amigos e registre as rodadas e as fichas de cada um.`}),',
@@ -121,7 +132,7 @@ T = [
      '(0,G.jsxs)(`div`,{className:`page-heading`,children:[(0,G.jsxs)(`div`,{children:[(0,G.jsxs)(`div`,{className:`eyebrow`,children:[(0,G.jsx)(ve,{size:14}),` `,e.status===`waiting`?`CRIADA'),
 
     # --- scripts novos: mesa pela internet (com o leitor/gerador de QR) e foto do Wi-Fi ---
-    ('</head>', '<script>' + dados + '</script><script>' + online + '</script><script>' + foto + '</script><script>' + tema + '</script></head>'),
+    ('</head>', '<script>window.PIF_VERSAO=' + json.dumps(versao) + '</script><script>' + dados + '</script><script>' + online + '</script><script>' + foto + '</script><script>' + tema + '</script></head>'),
 ]
 
 for a, b in T:
