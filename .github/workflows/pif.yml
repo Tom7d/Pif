@@ -71,6 +71,13 @@ jobs:
             echo "::warning::Sem CLOUDFLARE_API_TOKEN/CLOUDFLARE_ACCOUNT_ID nos segredos: o servidor não foi publicado. Veja o LEIA-ME (passo 2)."
             exit 0
           fi
+          # Tira espaços e quebras de linha que vêm junto quando a chave é colada.
+          tok=$(printf '%s' "$CLOUDFLARE_API_TOKEN" | tr -d '[:space:]')
+          tok=${tok#Bearer}
+          acc=$(printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | tr -d '[:space:]')
+          export CLOUDFLARE_API_TOKEN="$tok" CLOUDFLARE_ACCOUNT_ID="$acc"
+          echo "Chave do Cloudflare: ${#tok} caracteres (o normal é 40 a 60)."
+          case "$tok" in *[!A-Za-z0-9_-]*) echo "::error::A chave CLOUDFLARE_API_TOKEN tem caracteres estranhos. Cole de novo só a chave (sem aspas nem texto antes)."; exit 1;; esac
           npm ci --prefix online
           npm run build --prefix online
           npm ci --prefix servidor
