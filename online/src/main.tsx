@@ -7,6 +7,26 @@ import { AVATARES } from '../../compartilhado/mesa.ts'
 import { conectar, criarMesa, esquecer, infoMesa, mesasSalvas, normalizarCodigo, SERVIDOR, type Conexao, type Estado, type Ouvintes } from './conexao.ts'
 import { dinheiro, gerarImagem, jsQR, lerFoto, qrcode, salvarImagem, type Resumo } from './foto.ts'
 import { treinoLocal, type OpcoesTreino } from './treino.ts'
+import { escolhaAtual, escolher, iniciarTela, mudar, ouvir, zoomAtual } from './tela.ts'
+
+iniciarTela()
+
+/** Botões A- / A+ / Automático para o tamanho da letra e da tela. */
+export function TamanhoLetra() {
+  const [, set] = useState(0)
+  useEffect(() => ouvir(() => set((x) => x + 1)), [])
+  const auto = escolhaAtual() === 'auto'
+  return (
+    <div class="po-campo">Tamanho da letra e da tela
+      <div class="po-opcoes po-letra">
+        <button type="button" aria-label="Diminuir letra" onClick={() => mudar(-1)}>A−</button>
+        <span>{Math.round(zoomAtual() * 100)}%</span>
+        <button type="button" aria-label="Aumentar letra" onClick={() => mudar(1)}>A+</button>
+        <button type="button" class={auto ? 'po-on' : ''} onClick={() => escolher('auto')}>Automático</button>
+      </div>
+    </div>
+  )
+}
 import estilo from './estilo.css'
 
 const REACOES = ['😂', '😡', '👏', '😱', '🔥', '🙏', '😎', '💸', 'Dobro!', 'Tá blefando', 'Agora vai', 'Bate logo!', 'Que sorte!', 'Boa!']
@@ -120,6 +140,7 @@ function Inicio({ aoEntrar, aoTreinar, codigoInicial, fechar }: { aoEntrar: (cod
         <div><b>🌐 Pif pela internet</b><small>Cada um na sua rede: Wi-Fi ou dados móveis</small></div>
         {fechar && <button type="button" class="po-x" onClick={fechar} aria-label="Fechar">✕</button>}
       </header>
+      <details class="po-card po-ajuste"><summary>🔠 Tamanho da letra e da tela</summary><TamanhoLetra /></details>
       {!SERVIDOR && aba !== 'treino' && <p class="po-aviso">Este app ainda não tem o endereço do servidor. O treino contra robôs funciona mesmo assim.</p>}
       {salvas.length > 0 && (
         <section class="po-card">
@@ -497,6 +518,7 @@ function Menu({ v, conn, fechar, treino }: { v: Visao; conn: Conexao; fechar: ()
           <div><pre class="po-pre">{confirmar.texto}</pre><div class="po-linha"><button type="button" class="po-btn po-prim" onClick={() => { confirmar.fazer(); setConfirmar(null) }}>Confirmar</button><button type="button" class="po-btn" onClick={() => setConfirmar(null)}>Voltar</button></div></div>
         ) : (<>
           <div class="po-avatares">{AVATARES.map((a) => <button type="button" key={a} class={a === eu.avatar ? 'po-on' : ''} onClick={() => conn.acao({ tipo: 'avatar', avatar: a })}>{a}</button>)}</div>
+          <TamanhoLetra />
           {!emMao || !h!.participantes.includes(eu.id) ? (
             <button type="button" class="po-btn" onClick={() => agir({ tipo: eu.sentado ? 'levantar' : 'sentar' })}>{eu.sentado ? '👀 Só assistir (sair das próximas mãos)' : '🪑 Sentar para jogar'}</button>
           ) : null}

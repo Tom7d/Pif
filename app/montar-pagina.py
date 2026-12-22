@@ -5,7 +5,7 @@ A página da 1.7.9 só existe já pronta (o código-fonte dela se perdeu), entã
 são feitas trocando trechos exatos. Se algum trecho não for encontrado, o script para com erro.
 
 Uso: python3 app/montar-pagina.py VERSAO
-  lê:   app/web/index-1.7.9.html, app/web/foto-wifi.js, app/web/tema-escuro.js, online/dist/online.js
+  lê:   app/web/index-1.7.9.html, app/web/foto-wifi.js, app/web/ajustes-app.js, online/dist/online.js
   grava: app/android/app/src/main/assets/www/index.html
 """
 import datetime
@@ -26,7 +26,7 @@ def ler(*partes):
 s = ler('app', 'web', 'index-1.7.9.html')
 online = ler('online', 'dist', 'online.js')
 foto = ler('app', 'web', 'foto-wifi.js')
-tema = ler('app', 'web', 'tema-escuro.js')
+tema = ler('app', 'web', 'ajustes-app.js')
 for parte in (online, foto, tema):
     assert '</script' not in parte.lower(), 'script com </script> dentro'
 
@@ -61,6 +61,11 @@ T = [
      'i.pixEnabled&&(0,G.jsx)(`div`,{className:`setting-pix-list`,children:h.length?h.map(([e,t])=>{var n;return(0,G.jsxs)(`label`,{className:`setting-field`,children:[t,(0,G.jsx)(`input`,{id:`pix-${e}`,value:(n=i.pix[e])==null?``:n,placeholder:`Chave Pix (celular, e-mail, CPF...)`,maxLength:120,onChange:t=>g({pix:{...i.pix,[e]:t.target.value}})})]},e)}):(0,G.jsx)(`p`,{className:`form-hint`,children:`Os nomes aparecem aqui depois da primeira partida.`})}),',
      ''),
     ('`Valor padrão, Pix, enviar imagem e estatísticas valem para todos', '`Valor padrão, enviar imagem e estatísticas valem para todos'),
+
+    # --- botão de voltar nas telas Rodadas / Acertos / Histórico da mesa (antes só dava pela barra de baixo) ---
+    ('(0,G.jsxs)(`div`,{className:`page-heading`,children:[(0,G.jsxs)(`div`,{children:[(0,G.jsxs)(`div`,{className:`eyebrow`,children:[(0,G.jsx)(ve,{size:14}),` `,e.status===`waiting`?`CRIADA',
+     'r!==`overview`&&(0,G.jsx)(`button`,{type:`button`,className:`pif-voltar`,"data-pif-voltar":`1`,onClick:()=>i(`overview`),children:`← Voltar para a mesa`}),'
+     '(0,G.jsxs)(`div`,{className:`page-heading`,children:[(0,G.jsxs)(`div`,{children:[(0,G.jsxs)(`div`,{className:`eyebrow`,children:[(0,G.jsx)(ve,{size:14}),` `,e.status===`waiting`?`CRIADA'),
 
     # --- scripts novos: mesa pela internet (com o leitor/gerador de QR) e foto do Wi-Fi ---
     ('</head>', '<script>' + online + '</script><script>' + foto + '</script><script>' + tema + '</script></head>'),

@@ -86,7 +86,9 @@ jobs:
           url=$(grep -oE 'https://[a-z0-9.-]+\.workers\.dev' ../deploy.log | head -1)
           echo "Servidor: $url"
           echo "url=$url" >> "$GITHUB_OUTPUT"
-          curl -sf "$url/api/saude"
+          # O endereço novo pode levar alguns segundos para responder.
+          for i in 1 2 3 4 5 6 7 8 9 10; do curl -sf "$url/api/saude" && exit 0; sleep 6; done
+          echo "::error::O servidor foi publicado mas não respondeu em $url/api/saude"; exit 1
 
   app:
     name: Gerar o app (APK e AAB)

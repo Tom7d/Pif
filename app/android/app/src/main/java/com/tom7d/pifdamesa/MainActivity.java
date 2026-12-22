@@ -218,8 +218,9 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation")
     public void onBackPressed() {
         if (webView != null) {
-            // Se a mesa pela internet estiver aberta, o voltar fecha ela primeiro.
-            webView.evaluateJavascript("(function(){var x=document.querySelector('#pif-online .po-x');if(x){x.click();return 'ok'}return ''})()", resultado -> {
+            // O voltar do celular volta uma tela dentro do app (fecha janela, menu, mesa pela internet...).
+            // Só pergunta se quer sair quando já está na tela inicial.
+            webView.evaluateJavascript("(function(){try{return window.pifVoltar?window.pifVoltar():''}catch(e){return ''}})()", resultado -> {
                 if ("\"ok\"".equals(resultado)) return;
                 if (webView.canGoBack()) {
                     webView.goBack();

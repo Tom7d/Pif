@@ -152,3 +152,15 @@
 .po-podio { list-style: none; padding: 0; }
 .po-podio li { display: flex; justify-content: space-between; padding: 8px 4px; border-bottom: 1px solid #ffffff14; font-size: 17px; }
 .po-img { width: 100%; border-radius: 12px; }
+
+.po-letra { align-items: center; }
+.po-letra span { min-width: 52px; text-align: center; font-weight: 800; }
+.po-letra button:first-child, .po-letra button:nth-child(3) { min-width: 52px; font-size: 18px; font-weight: 900; }
+.po-ajuste summary { cursor: pointer; font-weight: 700; padding: 2px 0; }
+.po-ajuste[open] summary { margin-bottom: 8px; }
+/* topo não quebra em telas estreitas ou com letra grande */
+.po-topo > div:first-child { min-width: 0; flex: 1 1 auto; }
+.po-topo > div:first-child b, .po-topo > div:first-child small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.po-topo > div:first-child small { display: block; }
+.po-topo > .po-linha { flex: 0 0 auto; flex-wrap: nowrap; }
+.po-topo .po-btn, .po-topo .po-x { flex: 0 0 auto; white-space: nowrap; }
