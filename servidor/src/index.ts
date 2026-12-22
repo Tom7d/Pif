@@ -207,6 +207,8 @@ export class Sala extends DurableObject<Env> {
     }
 
     if (msg.t === 'acao' && msg.acao && typeof msg.acao === 'object') {
+      // Se a jogada der erro no meio, a mesa volta a ser exatamente como era antes (nada fica pela metade).
+      const antes = structuredClone(this.mesa)
       try {
         const eventos = acao(this.mesa, a.jogadorId, msg.acao as Acao, agora)
         marcarConexao(this.mesa, a.jogadorId, true, agora)
@@ -218,6 +220,7 @@ export class Sala extends DurableObject<Env> {
           for (const s of this.conectadosDe(alvo)) { this.enviar(s, { t: 'erro', msg: 'Você foi tirado da mesa pelo anfitrião.', fatal: true }); s.close(4001, 'expulso') }
         }
       } catch (e) {
+        this.mesa = antes
         if (e instanceof ErroMesa) this.enviar(ws, { t: 'erro', msg: e.message })
         else { console.error(e); this.enviar(ws, { t: 'erro', msg: 'Algo deu errado no servidor. Tente de novo.' }) }
       }
@@ -250,8 +253,16 @@ export class Sala extends DurableObject<Env> {
       this.mesa = null
       return
     }
-    const eventos = relogio(this.mesa, agora)
-    await this.salvar()
-    this.espalhar(eventos)
+    const antes = structuredClone(this.mesa)
+    try {
+      const eventos = relogio(this.mesa, agora)
+      await this.salvar()
+      this.espalhar(eventos)
+    } catch (e) {
+      // Nunca deixa a mesa travada por um erro no relógio: volta como estava e tenta de novo daqui a pouco.
+      console.error(e)
+      this.mesa = antes
+      await this.ctx.storage.setAlarm(Date.now() + 5000)
+    }
   }
 }

@@ -13,7 +13,7 @@
     '[data-theme=escuro] .button-primary:disabled,[data-theme=escuro] .button-primary:disabled *{color:#f3f8f4b3!important}',
     '[data-theme=escuro] .brand-light{color:#a9b4ab}',
     // O tamanho agora é escolhido em "Tamanho da letra"; o antigo "Letra maior" sai de cena.
-    '[data-size=grande] #root{zoom:1!important}',
+    '.pif-app[data-size=grande] #root{zoom:1!important}',
     '.pif-voltar{display:inline-flex;align-items:center;gap:6px;margin:4px 0 10px;padding:10px 14px;border-radius:999px;border:1px solid #1b402d33;background:#ffffffcc;color:#1b402d;font:700 15px system-ui,sans-serif;cursor:pointer}',
     '[data-theme=escuro] .pif-voltar{background:#232c25;color:#e6eee8;border-color:#ffffff22}',
     '.pif-letra{margin:10px 0 4px;padding:12px;border-radius:14px;border:1px solid #1b402d22;background:#ffffff99;font:600 15px system-ui,sans-serif;color:inherit}',
@@ -103,7 +103,9 @@
     return d
   }
   function porLetraNasConfig() {
-    if (!window.PifTela || document.querySelector('.pif-letra')) return
+    // Só dentro do app Android (lá a letra muda sem quebrar as telas). No navegador fica o "Letra maior" de sempre.
+    if (!window.PifTela || !window.PifTela.noApp() || document.querySelector('.pif-letra')) return
+    document.documentElement.classList.add('pif-app')
     var alvo = null
     var tudo = document.querySelectorAll('strong,span,b,label,p,div')
     for (var i = 0; i < tudo.length; i++) {
@@ -124,6 +126,10 @@
     if (po) {
       var fundo = po.querySelector('.po-fundo')
       if (fundo) { fundo.click(); return 'ok' }
+      var painel = po.querySelector('[data-pif-fechar]')
+      if (painel) { var bt = po.querySelector('.po-rodape button'); if (bt) { bt.click(); return 'ok' } }
+      var volta = po.querySelector('[data-pif-voltar]')
+      if (volta) { volta.click(); return 'ok' }
       var x = po.querySelector('.po-x')
       if (x) { x.click(); return 'ok' }
     }

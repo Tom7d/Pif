@@ -29,8 +29,12 @@ export function treinoLocal(o: OpcoesTreino, ouvir: Ouvintes) {
   }
   const assinar = () => { const h = m.mao; return `${m.encerrada}|${h?.numero}|${h?.fase}|${h?.vez}|${h?.etapa}|${m.log.length}|${h?.reivindicacao?.carta.id ?? ''}` }
 
+  /** Desfaz qualquer mudança pela metade se a jogada der erro. */
+  const voltarPara = (copia: Mesa) => { for (const k of Object.keys(m)) delete (m as Record<string, unknown>)[k]; Object.assign(m, copia) }
   const fazer = (quem: string, a: Acao): Evento[] | null => {
+    const copia = structuredClone(m)
     try { return acao(m, quem, a, Date.now()) } catch (e) {
+      voltarPara(copia)
       if (quem === eu) ouvir.erro(e instanceof ErroMesa ? e.message : 'Algo deu errado.', false)
       return null
     }
@@ -108,7 +112,9 @@ export function treinoLocal(o: OpcoesTreino, ouvir: Ouvintes) {
 
   const relogioTimer = setInterval(() => {
     if (fechado) return
-    const ev = relogio(m, Date.now())
+    let ev: Evento[] = []
+    const copia = structuredClone(m)
+    try { ev = relogio(m, Date.now()) } catch (e) { console.error(e); voltarPara(copia); return }
     if (ev.length || assinar() !== assinatura) { emitir(ev); agendarRobos() }
   }, 400)
 

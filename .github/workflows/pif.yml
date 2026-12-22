@@ -110,7 +110,7 @@ jobs:
 
       - name: Montar a página do app
         env:
-          SERVIDOR_URL: ${{ needs.servidor.outputs.url || vars.SERVIDOR_URL }}
+          SERVIDOR_URL: ${{ needs.servidor.outputs.url || vars.SERVIDOR_URL || 'https://pif-da-mesa.tom7d.workers.dev' }}
         run: |
           if [ -z "$SERVIDOR_URL" ]; then echo "::warning::Sem endereço do servidor: a mesa pela internet vai avisar que não está configurada."; fi
           npm ci --prefix online
@@ -190,11 +190,13 @@ jobs:
         if: github.ref == 'refs/heads/main' && steps.chave.outputs.oficial == 'sim'
         env:
           GH_TOKEN: ${{ github.token }}
-          SERVIDOR_URL: ${{ needs.servidor.outputs.url || vars.SERVIDOR_URL }}
+          SERVIDOR_URL: ${{ needs.servidor.outputs.url || vars.SERVIDOR_URL || 'https://pif-da-mesa.tom7d.workers.dev' }}
         run: |
           notas="Pif da Mesa $VERSAO
 
           - Baixe o arquivo **PifDaMesa-$VERSAO.apk** pelo celular e instale.
           - O .aab é só para a Play Store (não instala direto).
           - Mesa pela internet: ${SERVIDOR_URL:-servidor ainda não configurado}"
-          gh release create "v$VERSAO" saida/* --title "Pif da Mesa $VERSAO" --notes "$notas" --latest
+          # Se rodar de novo a mesma versão, só troca os arquivos.
+          gh release create "v$VERSAO" saida/* --title "Pif da Mesa $VERSAO" --notes "$notas" --latest \
+            || gh release upload "v$VERSAO" saida/* --clobber

@@ -7,7 +7,7 @@ import { AVATARES } from '../../compartilhado/mesa.ts'
 import { conectar, criarMesa, esquecer, infoMesa, mesasSalvas, normalizarCodigo, SERVIDOR, type Conexao, type Estado, type Ouvintes } from './conexao.ts'
 import { dinheiro, gerarImagem, jsQR, lerFoto, qrcode, salvarImagem, type Resumo } from './foto.ts'
 import { treinoLocal, type OpcoesTreino } from './treino.ts'
-import { escolhaAtual, escolher, iniciarTela, mudar, ouvir, zoomAtual } from './tela.ts'
+import { aplicar as aplicarTela, escolhaAtual, escolher, iniciarTela, mudar, ouvir, zoomAtual } from './tela.ts'
 
 iniciarTela()
 
@@ -458,8 +458,8 @@ function Mesa({ v, conn, estado, sair, reacoes, treino }: { v: Visao; conn: Cone
         <button type="button" class="po-btn po-fraco" onClick={() => setPainelReacao(!painelReacao)}>😀 Reagir</button>
         <button type="button" class="po-btn po-fraco" onClick={() => setVerLog(!verLog)}>📜 Histórico</button>
       </div>
-      {painelReacao && <div class="po-reacoes">{REACOES.map((r) => <button type="button" key={r} onClick={() => { conn.reagir(r); setPainelReacao(false) }}>{r}</button>)}</div>}
-      {verLog && <Historico v={v} />}
+      {painelReacao && <div class="po-reacoes" data-pif-fechar="1">{REACOES.map((r) => <button type="button" key={r} onClick={() => { conn.reagir(r); setPainelReacao(false) }}>{r}</button>)}</div>}
+      {verLog && <Historico v={v} fechar={() => setVerLog(false)} />}
       {menu && <Menu v={v} conn={conn} fechar={() => setMenu(false)} treino={treino} />}
     </div>
   )
@@ -476,9 +476,12 @@ function Resultado({ v, nome }: { v: Visao; nome: (id: string | null | undefined
   )
 }
 
-function Historico({ v }: { v: Visao }) {
+function Historico({ v, fechar }: { v: Visao; fechar: () => void }) {
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => { ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, [])
   return (
-    <section class="po-card po-log">
+    <section class="po-card po-log" ref={ref}>
+      <button type="button" class="po-btn po-fraco" data-pif-voltar="1" onClick={fechar}>← Fechar histórico</button>
       <h3>Mãos da noite</h3>
       {v.rodadas.length ? <ul>{[...v.rodadas].reverse().map((r) => <li key={r.numero}>Mão {r.numero}: <b>{r.vencedor}</b> levou {dinheiro(r.ganho)} (valendo {dinheiro(r.valor)}, {r.jogadores} jogando{r.comprador ? `, 🌑 ${r.comprador}` : ''}{r.dobrou ? `, ✌️ ${r.dobrou}` : ''})</li>)}</ul> : <p class="po-info">Nenhuma mão ainda.</p>}
       {v.ajustes.length > 0 && <><h3>Saldos de antes</h3><ul>{v.ajustes.map((a, i) => <li key={i}>{a.nome}: {dinheiro(a.centavos)} ({a.motivo})</li>)}</ul></>}
@@ -669,6 +672,7 @@ function abrir(opcoes: { codigo?: string; sozinha?: boolean } = {}) {
   raiz = document.createElement('div')
   raiz.id = 'pif-online'
   document.body.appendChild(raiz)
+  aplicarTela()
   const fecharTudo = opcoes.sozinha ? undefined : () => { if (raiz) { render(null, raiz); raiz.remove(); raiz = null } }
   const codigo = normalizarCodigo(opcoes.codigo ?? new URLSearchParams(location.search).get('mesa') ?? '')
   render(<App fechar={fecharTudo} codigoInicial={codigo} />, raiz)

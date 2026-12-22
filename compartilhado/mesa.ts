@@ -691,6 +691,7 @@ export function acao(m: Mesa, quem: string, a: Acao, agora: number, aleatorio: (
     case 'comprar': {
       const h = emJogo('jogo')
       so(h.ordem[h.vez] === quem, `Não é sua vez. Vez de ${nomeDe(m, h.ordem[h.vez])}.`)
+      so(a.de === 'monte' || a.de === 'lixo', 'Compre do monte ou do lixo.')
       const eventos: Evento[] = []
       if (h.etapa === 'reivindicar') {
         // Quem é o próximo pode comprar sem esperar; os pedidos para bater feitos antes valem primeiro.
@@ -704,6 +705,7 @@ export function acao(m: Mesa, quem: string, a: Acao, agora: number, aleatorio: (
     }
     case 'descartar': {
       const h = emJogo('jogo')
+      so(typeof a.cartaId === 'string', 'Escolha uma carta da sua mão.')
       so(h.ordem[h.vez] === quem && h.etapa === 'descartar', 'Primeiro compre uma carta.')
       return descartar(m, h, quem, a.cartaId, agora)
     }
@@ -736,12 +738,13 @@ export function acao(m: Mesa, quem: string, a: Acao, agora: number, aleatorio: (
       return []
     }
     case 'avatar': {
-      so(AVATARES.includes(a.avatar), 'Avatar inválido.')
+      so(typeof a.avatar === 'string' && AVATARES.includes(a.avatar), 'Avatar inválido.')
       eu.avatar = a.avatar
       return []
     }
     case 'expulsar': {
       so(anfitriao, 'Só o anfitrião pode tirar alguém da mesa.')
+      so(typeof a.jogadorId === 'string', 'Escolha quem vai sair.')
       so(a.jogadorId !== quem, 'Você não pode tirar você mesmo.')
       const alvo = jogador(m, a.jogadorId)
       so(!alvo.saiu, 'Essa pessoa já saiu.')
@@ -760,6 +763,7 @@ export function acao(m: Mesa, quem: string, a: Acao, agora: number, aleatorio: (
       m.saldosPendentes = []
       let aplicados = 0
       for (const s of a.saldos) {
+        if (!s || typeof s !== 'object') continue
         const nome = limparTexto(s.nome, 24)
         const c = Math.round(Number(s.centavos))
         if (!nome || !Number.isFinite(c) || Math.abs(c) > VALOR_MAXIMO * 100) continue
@@ -772,6 +776,7 @@ export function acao(m: Mesa, quem: string, a: Acao, agora: number, aleatorio: (
     }
     case 'opcoes': {
       so(anfitriao, 'Só o anfitrião muda as opções.')
+      so(Boolean(a.opcoes) && typeof a.opcoes === 'object', 'Opções inválidas.')
       if (a.opcoes.dicas !== undefined && a.opcoes.dicas !== m.opcoes.dicas) so(!mao || mao.fase === 'fim', 'Dá para trocar as dicas só entre uma mão e outra.')
       m.opcoes = ajustarOpcoes({ ...m.opcoes, ...a.opcoes })
       if (a.opcoes.dicas !== undefined) anotar(m, agora, m.opcoes.dicas ? '💡 O anfitrião ligou as dicas.' : '🙈 O anfitrião desligou as dicas: jogo limpo, com blefe.')

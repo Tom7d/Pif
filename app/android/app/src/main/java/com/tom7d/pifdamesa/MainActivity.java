@@ -170,6 +170,7 @@ public class MainActivity extends Activity {
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setCacheMode(WebSettings.LOAD_NO_CACHE);
         ponte = new ImageBridge(this);
+        ponte.usarPagina(webView);
         webView.addJavascriptInterface(ponte, "PifAndroid");
         webView.setWebViewClient(new WebViewClient() {
             @Override

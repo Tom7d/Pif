@@ -61,18 +61,25 @@ export function conectar(codigo: string, entrada: { nome?: string; avatar?: stri
   let ping: ReturnType<typeof setInterval> | undefined
   let relogioDiff = 0
   let nome = entrada.nome ?? ''
+  let religar: ReturnType<typeof setTimeout> | undefined
 
   const abrir = () => {
     if (fechado) return
+    clearTimeout(religar)
+    // Nunca deixa duas conexões abertas ao mesmo tempo.
+    if (ws && ws.readyState <= 1) { const velho = ws; ws = null; try { velho.close() } catch { /* nada */ } }
     o.conexao(tentativas ? 'caiu' : 'conectando')
-    ws = new WebSocket(`${SERVIDOR.replace(/^http/, 'ws')}/api/mesas/${encodeURIComponent(codigo)}/ws`)
-    ws.onopen = () => {
+    const este = new WebSocket(`${SERVIDOR.replace(/^http/, 'ws')}/api/mesas/${encodeURIComponent(codigo)}/ws`)
+    ws = este
+    este.onopen = () => {
+      if (ws !== este) return
       const token = tokenDe(codigo)
       ws!.send(JSON.stringify(token ? { t: 'ola', token } : { t: 'ola', ...entrada }))
       clearInterval(ping)
       ping = setInterval(() => ws?.readyState === 1 && ws.send('{"t":"ping"}'), 20_000)
     }
-    ws.onmessage = (ev) => {
+    este.onmessage = (ev) => {
+      if (ws !== este) return
       let m: Record<string, any>
       try { m = JSON.parse(String(ev.data)) } catch { return }
       if (m.t === 'bemvindo') {
@@ -94,14 +101,15 @@ export function conectar(codigo: string, entrada: { nome?: string; avatar?: stri
         else { fechado = true; ws?.close(); o.precisaNome?.() }
       }
     }
-    ws.onclose = () => {
+    este.onclose = () => {
+      if (ws !== este) return // conexão velha, já trocada por uma nova
       clearInterval(ping)
       if (fechado) return
       tentativas += 1
       o.conexao('caiu')
-      setTimeout(abrir, Math.min(8000, 600 * tentativas))
+      religar = setTimeout(abrir, Math.min(8000, 600 * tentativas))
     }
-    ws.onerror = () => { try { ws?.close() } catch { /* nada */ } }
+    este.onerror = () => { try { este.close() } catch { /* nada */ } }
   }
   const esquecerSe = (msg: string) => { if (/tirado/.test(msg)) esquecer(codigo) }
 
@@ -115,7 +123,7 @@ export function conectar(codigo: string, entrada: { nome?: string; avatar?: stri
     reagir: (r: string) => ws?.readyState === 1 && ws.send(JSON.stringify({ t: 'reacao', r })),
     /** Hora do servidor (para o relógio da jogada). */
     agora: () => Date.now() - relogioDiff,
-    fechar: () => { fechado = true; clearInterval(ping); document.removeEventListener('visibilitychange', aoVoltar); ws?.close() },
+    fechar: () => { fechado = true; clearInterval(ping); clearTimeout(religar); document.removeEventListener('visibilitychange', aoVoltar); ws?.close() },
   }
 }
 

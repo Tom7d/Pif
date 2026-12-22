@@ -12,6 +12,7 @@ import android.speech.tts.TextToSpeech;
 import android.util.Base64;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.WebView;
 import android.widget.Toast;
 
 import java.io.File;
@@ -30,8 +31,29 @@ public class ImageBridge {
     private TextToSpeech voz;
     private boolean vozPronta;
 
+    private WebView pagina;
+
     public ImageBridge(Activity activity) {
         this.activity = activity;
+    }
+
+    public void usarPagina(WebView webView) {
+        this.pagina = webView;
+    }
+
+    /** Tamanho da letra do sistema (1.0 = normal; maior se a pessoa aumentou a fonte do celular). */
+    @JavascriptInterface
+    public float fonteDoSistema() {
+        return activity.getResources().getConfiguration().fontScale;
+    }
+
+    /** Muda só o tamanho das letras da página (a tela continua do mesmo tamanho). */
+    @JavascriptInterface
+    public void tamanhoLetra(int porcento) {
+        final int p = Math.max(70, Math.min(180, porcento));
+        activity.runOnUiThread(() -> {
+            if (pagina != null) pagina.getSettings().setTextZoom(p);
+        });
     }
 
     /** Narrador: lê o texto em voz alta (português). */
