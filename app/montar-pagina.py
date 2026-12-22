@@ -54,6 +54,13 @@ T = [
     ('new Date(`2026-12-04T08:32:13.116Z`).getTime()+9e5?{url:s.html_url,date:s.created_at}',
      'new Date(`%s`).getTime()+9e5?{url:`https://github.com/${e}/releases/latest`,date:s.created_at}' % agora),
 
+    # --- sem Pix: o app só anota valores (tira a opção "Chave Pix no fechamento" e nunca mostra chave) ---
+    ('i=t.pixEnabled?t.pix[Hi(e)]:void 0;', 'i=void 0;'),
+    ('(0,G.jsx)(eo,{id:`set-pix`,checked:i.pixEnabled,onChange:e=>g({pixEnabled:e}),title:`Chave Pix no fechamento`,children:`No resultado aparece a chave Pix de quem vai receber, com botão de copiar.`}),'
+     'i.pixEnabled&&(0,G.jsx)(`div`,{className:`setting-pix-list`,children:h.length?h.map(([e,t])=>{var n;return(0,G.jsxs)(`label`,{className:`setting-field`,children:[t,(0,G.jsx)(`input`,{id:`pix-${e}`,value:(n=i.pix[e])==null?``:n,placeholder:`Chave Pix (celular, e-mail, CPF...)`,maxLength:120,onChange:t=>g({pix:{...i.pix,[e]:t.target.value}})})]},e)}):(0,G.jsx)(`p`,{className:`form-hint`,children:`Os nomes aparecem aqui depois da primeira partida.`})}),',
+     ''),
+    ('`Valor padrão, Pix, enviar imagem e estatísticas valem para todos', '`Valor padrão, enviar imagem e estatísticas valem para todos'),
+
     # --- scripts novos: mesa pela internet (com o leitor/gerador de QR) e foto do Wi-Fi ---
     ('</head>', '<script>' + online + '</script><script>' + foto + '</script></head>'),
 ]

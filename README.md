@@ -21,7 +21,7 @@ O app só anota valores: não tem Pix, cobrança nem pagamento.
   da noite anterior. Funciona também na mesa do Wi-Fi. No fim da mesa pela internet tem o botão
   *Mesa nova continuando estes saldos*, que faz isso sem precisar da foto.
 - A **mesa do Wi-Fi** (roteador do celular, sem internet), o modo solo, o treino com robôs e o histórico
-  continuam iguais à 1.7.9.
+  continuam iguais à 1.7.9. A opção de **chave Pix** foi tirada: o app só anota.
 
 ## Regras da casa (o servidor confere)
 
@@ -46,6 +46,12 @@ O GitHub está recusando rodar o Actions com a mensagem **"your account is locke
 2. Veja o aviso em vermelho. Normalmente é um pagamento que falhou (Copilot, plano pago etc.).
    Atualize o cartão **ou** cancele o que está cobrando. Repositório público usa o Actions de graça.
 3. Pode levar alguns minutos para destravar.
+
+**Sem dinheiro para pagar?** Repositório público usa o Actions de graça, então dá para resolver sem pagar:
+- Se aparecer um plano pago (GitHub Pro, Copilot Pro…), cancele ou volte para o **Free**.
+- Se ainda ficar travado, abra um chamado em **support.github.com** → *Billing and payments* e cole o texto
+  em inglês do passo 0 da conversa com o Claude (pede para destravar uma conta Free).
+- Enquanto isso, use o **plano B** (no fim deste arquivo): servidor pela própria Cloudflare e APK pelo Codemagic.
 
 ### 1. Chave do app (sempre a mesma)
 Você recebeu o arquivo `segredos-do-github.txt` e o `pif-da-mesa-chave.keystore`. **Guarde os dois** (no Google
@@ -82,6 +88,24 @@ Drive, por exemplo). Se perder a chave, o app não atualiza mais por cima.
 Nome do pacote: `com.tom7d.pifdamesa`. A impressão digital SHA-256 da chave está no fim do
 `segredos-do-github.txt`.
 
+## Plano B: sem o GitHub Actions
+
+### Servidor direto pela Cloudflare (Workers Builds)
+1. Na Cloudflare: **Workers & Pages** → **Create** → **Import a repository** → conecte o GitHub e escolha **Tom7d/Pif**.
+2. Nome do projeto: `pif-da-mesa`. Em **Advanced settings**:
+   - **Root directory (Path):** `servidor`
+   - **Build command:** `npm ci && npm ci --prefix ../online && npm run build --prefix ../online`
+   - **Deploy command:** `npx wrangler deploy`
+3. **Save and Deploy**. No fim aparece o endereço (ex.: `https://pif-da-mesa.tom7d.workers.dev`). Abra
+   `endereço/api/saude`: tem que mostrar `"ok":true`. Toda mudança no GitHub publica sozinha de novo.
+
+### APK pelo Codemagic (500 minutos grátis por mês, sem cartão)
+1. Entre em **codemagic.io** com a conta do GitHub e adicione o app **Tom7d/Pif** (conta pessoal, não "team").
+2. Em **Environment variables**, crie um grupo chamado `pif` com: `PIF_KEYSTORE_BASE64`, `PIF_KEYSTORE_PASSWORD`,
+   `PIF_KEY_ALIAS`, `PIF_KEY_PASSWORD` (os mesmos valores do `segredos-do-github.txt`) e `SERVIDOR_URL`
+   (o endereço do servidor do passo anterior). Marque como **Secure**.
+3. **Start new build** → workflow **Pif da Mesa (APK e AAB)**. No fim, baixe o `.apk` em **Artifacts**.
+
 ## Para quem programa
 
 | Pasta | O que é |
@@ -93,5 +117,6 @@ Nome do pacote: `com.tom7d.pifdamesa`. A impressão digital SHA-256 da chave est
 | `app/web/index-1.7.9.html` | A página da 1.7.9 já pronta (o código-fonte dela se perdeu). `app/montar-pagina.py` coloca as novidades nela. |
 | `testes/` | `npm test` (regras, com partida simulada de 40 mãos) e `npm run simular` (partida contra o servidor). |
 | `.github/workflows/pif.yml` | Testa, publica o servidor e gera APK/AAB assinados em Releases. |
+| `codemagic.yaml` | Plano B: gera o APK/AAB no Codemagic. |
 
 Arquivos antigos (`pif-da-mesa-app.zip`, `mudancas/`, `apk/`) ficam só de histórico.

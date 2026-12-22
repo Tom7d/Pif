@@ -1,0 +1,48 @@
+# Plano B para gerar o APK sem o GitHub Actions: Codemagic (500 minutos grátis por mês, sem cartão).
+# No Codemagic: Teams/Personal → app Pif → Environment variables → grupo "pif" com
+#   PIF_KEYSTORE_BASE64, PIF_KEYSTORE_PASSWORD, PIF_KEY_ALIAS, PIF_KEY_PASSWORD (os mesmos do arquivo segredos-do-github.txt)
+#   SERVIDOR_URL (endereço do servidor na Cloudflare, ex.: https://pif-da-mesa.tom7d.workers.dev)
+workflows:
+  pif-android:
+    name: Pif da Mesa (APK e AAB)
+    instance_type: mac_mini_m2
+    max_build_duration: 40
+    environment:
+      groups:
+        - pif
+      java: 17
+      node: 22
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+    scripts:
+      - name: Testar as regras
+        script: npm test
+      - name: Montar a página do app
+        script: |
+          npm ci --prefix online
+          npm run build --prefix online
+          python3 app/montar-pagina.py "2.0.$BUILD_NUMBER"
+      - name: Gradle 8.9
+        script: |
+          curl -sSL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-8.9-bin.zip
+          unzip -q -o /tmp/gradle.zip -d /tmp
+      - name: Chave do app
+        script: |
+          if [ -z "$PIF_KEYSTORE_BASE64" ]; then echo "Falta a chave do app (grupo pif)."; exit 1; fi
+          echo "$PIF_KEYSTORE_BASE64" | tr -d ' \r\n' | base64 --decode > "$CM_BUILD_DIR/pif.keystore"
+          echo "PIF_KEYSTORE_FILE=$CM_BUILD_DIR/pif.keystore" >> "$CM_ENV"
+      - name: Compilar (release)
+        script: |
+          cd app/android
+          export PIF_VERSAO="2.0.$BUILD_NUMBER"
+          export PIF_VERSAO_CODIGO=$((200 + BUILD_NUMBER))
+          export PIF_KEY_PASSWORD="${PIF_KEY_PASSWORD:-$PIF_KEYSTORE_PASSWORD}"
+          /tmp/gradle-8.9/bin/gradle assembleRelease bundleRelease --no-daemon
+          mkdir -p "$CM_BUILD_DIR/saida"
+          cp app/build/outputs/apk/release/app-release.apk "$CM_BUILD_DIR/saida/PifDaMesa-$PIF_VERSAO.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "$CM_BUILD_DIR/saida/PifDaMesa-$PIF_VERSAO.aab"
+    artifacts:
+      - saida/*
