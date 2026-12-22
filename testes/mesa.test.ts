@@ -173,8 +173,10 @@ test('bater com o descarte de qualquer um: vale a ordem depois de quem descartou
   h.monte = resto
   assert.deepEqual(conferir(m), [])
   acao(m, a, { tipo: 'descartar', cartaId: c('7O').id }, 6)
+  // Tocar em "bater" numa carta antiga (que já saiu do lixo) é recusado com aviso claro.
+  assert.throws(() => acao(m, b, { tipo: 'bater-lixo', cartaId: c('9C').id }, 7), /já saiu do lixo/)
   // Caio pede primeiro, mas tem que esperar a Bia (que vem antes).
-  acao(m, c3, { tipo: 'bater-lixo' }, 7)
+  acao(m, c3, { tipo: 'bater-lixo', cartaId: c('7O').id }, 7)
   assert.equal(h.fase, 'jogo')
   acao(m, b, { tipo: 'bater-lixo' }, 8)
   assert.equal(h.fase, 'fim')

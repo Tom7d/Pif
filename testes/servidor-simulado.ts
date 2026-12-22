@@ -70,7 +70,7 @@ function jogar(b: Bot) {
   if (h.fase === 'decidir' && h.faltamDecidir.includes(eu)) return fazer({ tipo: r() < (eu === h.abreId ? 0.3 : 0.15) ? 'fora' : 'jogar' })
   if (h.fase !== 'jogo' || !h.ordem.includes(eu)) return
   const rv = h.reivindicacao
-  if (rv && rv.de !== eu && !rv.pediu && bateCom(minhas, rv.carta)) return fazer({ tipo: 'bater-lixo' })
+  if (rv && rv.de !== eu && !rv.pediu && bateCom(minhas, rv.carta)) return fazer({ tipo: 'bater-lixo', cartaId: rv.carta.id })
   if (h.daVez !== eu) return
   if (h.etapa === 'comprar' || h.etapa === 'reivindicar') {
     const topo = h.lixoTopo as Carta | null
@@ -181,7 +181,7 @@ async function main() {
   console.log('    acertos:', res.acertos.map((a) => `${a.de} → ${a.para} ${(a.centavos / 100).toFixed(2)}`).join(' | '))
   for (const b of todos) if (b.erros.length) console.log(`    erros de ${b.nome}:`, [...new Set(b.erros)].join(' | '))
   // Os robôs agem rápido e às vezes em cima de uma tela velha: o servidor recusa (é o certo). Outros erros = problema.
-  const corrida = /hora disso|Não tem carta no lixo|já decidiu|Quem abre joga|Não é sua vez|Primeiro compre|Você já comprou|Calma/
+  const corrida = /já saiu do lixo|hora disso|Não tem carta no lixo|já decidiu|Quem abre joga|Não é sua vez|Primeiro compre|Você já comprou|Calma/
   ok(todos.every((b) => b.erros.every((e) => corrida.test(e))), 'nenhum erro inesperado (só jogadas atrasadas que o servidor recusou)')
   for (const b of [...todos, visto, intruso, repetido]) b.ws.close()
   console.log(falhas ? `\n${falhas} FALHA(S)` : '\nTUDO CERTO')

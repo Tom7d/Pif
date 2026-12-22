@@ -271,7 +271,7 @@ function Mesa({ v, conn, estado, sair, reacoes }: { v: Visao; conn: Conexao; est
     const jogando = h.ordem.includes(eu.id)
     painel = (
       <div class="po-painel">
-        {possoBaterLixo && <button type="button" class="po-btn po-bater po-grande" onClick={() => agir({ tipo: 'bater-lixo' })}>{rv!.pediu ? '⏳ Pedido feito…' : `BATER com o ${nomeCarta(rv!.carta as Carta)}!`}</button>}
+        {possoBaterLixo && <button type="button" class="po-btn po-bater po-grande" onClick={() => agir({ tipo: 'bater-lixo', cartaId: rv!.carta.id })}>{rv!.pediu ? '⏳ Pedido feito…' : `BATER com o ${nomeCarta(rv!.carta as Carta)}!`}</button>}
         {minhaVez && (h.etapa === 'comprar' || h.etapa === 'reivindicar') && <p class="po-info"><b>Compre:</b> toque no monte ou na carta do lixo.</p>}
         {minhaVez && h.etapa === 'descartar' && (<>
           {possoBater && <button type="button" class="po-btn po-bater po-grande" onClick={() => agir({ tipo: 'bater' })}>🏆 BATER!</button>}

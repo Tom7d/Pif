@@ -2,7 +2,7 @@
   "compilerOptions": {
     "target": "es2022", "module": "esnext", "moduleResolution": "bundler", "strict": true, "noEmit": true,
     "allowImportingTsExtensions": true, "lib": ["es2022", "dom"], "jsx": "react-jsx", "jsxImportSource": "preact",
-    "skipLibCheck": true, "types": []
+    "skipLibCheck": true, "types": ["node"]
   },
   "include": ["compartilhado", "testes"]
 }

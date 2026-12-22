@@ -128,7 +128,7 @@ export type Acao =
   | { tipo: 'comprar'; de: 'monte' | 'lixo' }
   | { tipo: 'descartar'; cartaId: string }
   | { tipo: 'bater' }
-  | { tipo: 'bater-lixo' }
+  | { tipo: 'bater-lixo'; cartaId?: string }
   | { tipo: 'nova-mao' }
   | { tipo: 'cancelar-mao' }
   | { tipo: 'sentar' }
@@ -696,6 +696,8 @@ export function acao(m: Mesa, quem: string, a: Acao, agora: number, aleatorio: (
       const h = emJogo('jogo')
       const r = h.reivindicacao
       so(Boolean(r && h.etapa === 'reivindicar'), 'Não tem carta no lixo para bater agora.')
+      // A pessoa tocou em "bater" numa carta que já saiu do lixo (outro descarte chegou no meio).
+      so(!a.cartaId || a.cartaId === r!.carta.id, 'Essa carta já saiu do lixo. Veja a carta nova.')
       so(r!.de !== quem, 'Você não pode bater com a carta que você mesmo jogou fora.')
       so(h.ordem.includes(quem), 'Você não está jogando esta mão.')
       so(Boolean(bateCom(h.maos[quem], r!.carta)), `Com o ${nomeCarta(r!.carta)} ainda não dá para bater.`)
