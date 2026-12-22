@@ -5,7 +5,7 @@ A página da 1.7.9 só existe já pronta (o código-fonte dela se perdeu), entã
 são feitas trocando trechos exatos. Se algum trecho não for encontrado, o script para com erro.
 
 Uso: python3 app/montar-pagina.py VERSAO
-  lê:   app/web/index-1.7.9.html, app/web/foto-wifi.js, app/web/ajustes-app.js, online/dist/online.js
+  lê:   app/web/index-1.7.9.html, app/web/foto-wifi.js, app/web/ajustes-app.js, app/web/dados-app.js, online/dist/online.js
   grava: app/android/app/src/main/assets/www/index.html
 """
 import datetime
@@ -27,7 +27,8 @@ s = ler('app', 'web', 'index-1.7.9.html')
 online = ler('online', 'dist', 'online.js')
 foto = ler('app', 'web', 'foto-wifi.js')
 tema = ler('app', 'web', 'ajustes-app.js')
-for parte in (online, foto, tema):
+dados = ler('app', 'web', 'dados-app.js')
+for parte in (online, foto, tema, dados):
     assert '</script' not in parte.lower(), 'script com </script> dentro'
 
 T = [
@@ -68,7 +69,7 @@ T = [
      '(0,G.jsxs)(`div`,{className:`page-heading`,children:[(0,G.jsxs)(`div`,{children:[(0,G.jsxs)(`div`,{className:`eyebrow`,children:[(0,G.jsx)(ve,{size:14}),` `,e.status===`waiting`?`CRIADA'),
 
     # --- scripts novos: mesa pela internet (com o leitor/gerador de QR) e foto do Wi-Fi ---
-    ('</head>', '<script>' + online + '</script><script>' + foto + '</script><script>' + tema + '</script></head>'),
+    ('</head>', '<script>' + dados + '</script><script>' + online + '</script><script>' + foto + '</script><script>' + tema + '</script></head>'),
 ]
 
 for a, b in T:

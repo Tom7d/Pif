@@ -39,7 +39,9 @@ import java.io.InputStream;
  */
 public class MainActivity extends Activity {
     private static final int PICK_FILE = 42;
-    private static final int PRIMEIRA_PORTA = 8080;
+    // Porta pouco usada por outros apps (a 8080 é muito comum). Se estiver ocupada, tenta as próximas;
+    // os dados da página ficam guardados também no app (ImageBridge.guardarDados), então trocar de porta não perde nada.
+    private static final int PRIMEIRA_PORTA = 47380;
 
     private static PifServer servidor;
     private static byte[] pagina;

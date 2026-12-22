@@ -41,6 +41,36 @@ public class ImageBridge {
         this.pagina = webView;
     }
 
+    /**
+     * Cópia dos dados salvos da página (configurações, mesas online, histórico do navegador).
+     * O navegador do app guarda esses dados por endereço (porta). Se a porta mudar um dia,
+     * a página pede esta cópia de volta e nada se perde.
+     */
+    @JavascriptInterface
+    public void guardarDados(String json) {
+        if (json == null || json.length() > 8_000_000) return;
+        File destino = new File(activity.getFilesDir(), "dados-da-pagina.json");
+        File temp = new File(activity.getFilesDir(), "dados-da-pagina.json.tmp");
+        try (FileOutputStream out = new FileOutputStream(temp)) {
+            out.write(json.getBytes(StandardCharsets.UTF_8));
+            out.getFD().sync();
+        } catch (Exception erro) {
+            return;
+        }
+        if (!temp.renameTo(destino)) temp.delete();
+    }
+
+    @JavascriptInterface
+    public String lerDados() {
+        File origem = new File(activity.getFilesDir(), "dados-da-pagina.json");
+        if (!origem.exists()) return "";
+        try {
+            return new String(java.nio.file.Files.readAllBytes(origem.toPath()), StandardCharsets.UTF_8);
+        } catch (Exception erro) {
+            return "";
+        }
+    }
+
     /** Tamanho da letra do sistema (1.0 = normal; maior se a pessoa aumentou a fonte do celular). */
     @JavascriptInterface
     public float fonteDoSistema() {
