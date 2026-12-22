@@ -162,10 +162,13 @@ jobs:
           perms=$(grep "uses-permission" badging.txt | grep -oE "name='[^']+'" | sort -u)
           echo "Permissões: $perms"
           [ "$perms" = "name='android.permission.INTERNET'" ] || { echo "::error::O app pede outra permissão além de internet"; exit 1; }
-          unzip -p "$APK" assets/www/index.html > pagina.html
-          grep -q "Jogar pela internet" pagina.html || { echo "::error::Página sem a mesa pela internet"; exit 1; }
-          if grep -q "Chave Pix no fechamento" pagina.html; then echo "::error::A opção de Pix voltou"; exit 1; fi
-          "$(dirname "$AAPT")/apksigner" verify --print-certs "$APK" | grep -E "Signer #1 certificate (DN|SHA-256)"
+          echo "Conferindo a página..."
+          unzip -o -q "$APK" assets/www/index.html -d conferir
+          ls -la conferir/assets/www/index.html
+          if ! grep -c "Jogar pela internet" conferir/assets/www/index.html; then echo "::error::Página sem a mesa pela internet"; exit 1; fi
+          if grep -c "Chave Pix no fechamento" conferir/assets/www/index.html; then echo "::error::A opção de Pix voltou"; exit 1; fi
+          echo "Assinatura:"
+          "$(dirname "$AAPT")/apksigner" verify --print-certs "$APK" || { echo "::error::Assinatura inválida"; exit 1; }
           echo "APK conferido."
 
       - name: Guardar o APK e o AAB (Artifacts)
