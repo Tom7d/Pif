@@ -5,7 +5,7 @@ A página da 1.7.9 só existe já pronta (o código-fonte dela se perdeu), entã
 são feitas trocando trechos exatos. Se algum trecho não for encontrado, o script para com erro.
 
 Uso: python3 app/montar-pagina.py VERSAO
-  lê:   app/web/index-1.7.9.html, app/web/foto-wifi.js, online/dist/online.js
+  lê:   app/web/index-1.7.9.html, app/web/foto-wifi.js, app/web/tema-escuro.js, online/dist/online.js
   grava: app/android/app/src/main/assets/www/index.html
 """
 import datetime
@@ -26,7 +26,8 @@ def ler(*partes):
 s = ler('app', 'web', 'index-1.7.9.html')
 online = ler('online', 'dist', 'online.js')
 foto = ler('app', 'web', 'foto-wifi.js')
-for parte in (online, foto):
+tema = ler('app', 'web', 'tema-escuro.js')
+for parte in (online, foto, tema):
     assert '</script' not in parte.lower(), 'script com </script> dentro'
 
 T = [
@@ -62,7 +63,7 @@ T = [
     ('`Valor padrão, Pix, enviar imagem e estatísticas valem para todos', '`Valor padrão, enviar imagem e estatísticas valem para todos'),
 
     # --- scripts novos: mesa pela internet (com o leitor/gerador de QR) e foto do Wi-Fi ---
-    ('</head>', '<script>' + online + '</script><script>' + foto + '</script></head>'),
+    ('</head>', '<script>' + online + '</script><script>' + foto + '</script><script>' + tema + '</script></head>'),
 ]
 
 for a, b in T:

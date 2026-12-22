@@ -6,7 +6,8 @@
 .po-raiz h4 { margin: 14px 0 6px; font-size: 14px; color: #e9c46a; }
 .po-raiz ul, .po-raiz ol { margin: 0; padding-left: 18px; }
 .po-raiz li { margin: 3px 0; }
-.po-inicio, .po-mesa { max-width: 640px; margin: 0 auto; padding: 0 12px; }
+.po-inicio { max-width: 640px; margin: 0 auto; padding: 0 12px; }
+.po-mesa { max-width: 640px; margin: 0 auto; padding: 0 12px calc(76px + env(safe-area-inset-bottom)); }
 .po-topo { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 2px 10px; background: linear-gradient(#1b402df2, #1b402dd9); backdrop-filter: blur(4px); }
 .po-topo b { display: block; font-size: 17px; }
 .po-topo small { display: flex; align-items: center; gap: 6px; color: #c9dccb; font-size: 12px; }
@@ -36,6 +37,13 @@
 .po-escuro { background: #111; border-color: #e9c46a; color: #e9c46a; }
 .po-dobro { background: #7a3cc2; border-color: #7a3cc2; }
 .po-bater { background: #e63946; border-color: #e63946; animation: po-pisca 0.9s infinite alternate; }
+.po-bater-limpo { background: #2a4d3a; border-color: #e9c46a99; color: #fff; }
+.po-castigo { background: #8c2f2533; border: 1px solid #e6394688; border-radius: 12px; padding: 8px 10px; margin: 6px 0; font-weight: 700; }
+.po-modos { display: grid; gap: 8px; margin-top: 6px; }
+.po-modos button { text-align: left; padding: 10px 12px; border-radius: 12px; border: 2px solid #ffffff2a; background: #ffffff10; color: #fff; display: flex; flex-direction: column; gap: 3px; }
+.po-modos button b { font-size: 15px; } .po-modos button small { font-weight: 400; color: #c9dccb; font-size: 12px; line-height: 1.35; }
+.po-modos .po-on { border-color: #e9c46a; background: #e9c46a22; }
+.po-opcoes button:disabled { opacity: .45; }
 .po-perigo { background: #8c2f25; border-color: #8c2f25; margin-top: 10px; display: block; width: 100%; }
 @keyframes po-pisca { to { box-shadow: 0 0 0 6px #e6394666; transform: scale(1.02); } }
 .po-linha { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -69,25 +77,54 @@
 .po-prazo.po-pouco i { background: #e63946; }
 .po-prazo span { position: relative; display: block; text-align: center; font-size: 12px; font-weight: 800; line-height: 18px; }
 .po-centro { display: flex; justify-content: center; gap: 26px; align-items: center; margin: 10px 0; }
-.po-verso { width: 74px; height: 104px; border-radius: 10px; border: 3px solid #fff; background: repeating-linear-gradient(45deg, #8c2f25 0 8px, #a63d31 8px 16px); color: #fff; display: flex; flex-direction: column; justify-content: center; align-items: center; font-weight: 800; font-size: 11px; }
-.po-verso b { font-size: 22px; }
-.po-ativo { box-shadow: 0 0 0 4px #e9c46a, 0 0 18px #e9c46a; }
+.po-verso { width: 74px; height: 104px; border-radius: 10px; border: 3px solid #fffdf7; padding: 4px; background: #8c2f25; box-shadow: 0 3px 8px #0007; color: #fff; }
+.po-verso-in { width: 100%; height: 100%; border-radius: 6px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  background: repeating-linear-gradient(45deg, #a63d31 0 6px, #8c2f25 6px 12px), #8c2f25; border: 1px solid #e9c46a88; }
+.po-verso-in i { font-style: normal; color: #e9c46a; font-size: 20px; line-height: 1; }
+.po-verso-in b { font-size: 20px; line-height: 1.1; text-shadow: 0 1px 2px #0008; }
+.po-verso-in small { font-size: 9px; font-weight: 800; letter-spacing: 1px; }
+.po-ativo { box-shadow: 0 0 0 4px #e9c46a, 0 0 18px #e9c46a; animation: po-chama 1.2s ease-in-out infinite alternate; }
+@keyframes po-chama { to { box-shadow: 0 0 0 4px #e9c46a, 0 0 28px #e9c46acc; } }
 .po-lixo { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .po-lixo small { color: #c9dccb; font-size: 12px; }
 .po-vazio { width: 74px; height: 104px; border: 2px dashed #ffffff55; border-radius: 10px; display: flex; align-items: center; justify-content: center; color: #ffffff88; }
-.po-carta { position: relative; width: 74px; height: 104px; border-radius: 10px; border: 1px solid #0003; background: #fffdf7; color: #17251c; display: flex; flex-direction: column; align-items: center; justify-content: center; box-shadow: 0 2px 6px #0006; padding: 0; transition: transform .12s; }
-.po-carta:disabled { opacity: 1; }
+
+/* ---- carta ---- */
+.po-carta { position: relative; width: 74px; height: 104px; border-radius: 10px; border: 1px solid #00000030; padding: 0;
+  background: linear-gradient(160deg, #ffffff 0%, #fbf7ec 60%, #f1eadb 100%); color: #1c1c1c;
+  box-shadow: 0 2px 5px #0006, inset 0 0 0 3px #ffffff, inset 0 0 0 4px #e3dccb;
+  transition: transform .18s cubic-bezier(.2,.8,.2,1), box-shadow .18s; -webkit-tap-highlight-color: transparent; font-family: Georgia, "Times New Roman", serif; }
+.po-carta:disabled { opacity: 1; cursor: default; }
+.po-carta:not(:disabled):active { transform: scale(.96); }
 .po-verm { color: #c1121f; }
-.po-cv { font-size: 26px; font-weight: 900; line-height: 1; }
-.po-cn { font-size: 26px; line-height: 1.1; }
-.po-sel { transform: translateY(-14px); box-shadow: 0 0 0 3px #e9c46a, 0 8px 14px #0007; }
-.po-nova { box-shadow: 0 0 0 3px #52d273, 0 2px 6px #0006; }
-.po-presa { position: absolute; bottom: 3px; font-size: 9px; font-weight: 800; color: #8c2f25; }
-.po-peq { width: 40px; height: 56px; }
-.po-peq .po-cv, .po-peq .po-cn { font-size: 15px; }
+.po-canto { position: absolute; top: 5px; left: 6px; display: flex; flex-direction: column; align-items: center; line-height: .95; }
+.po-canto b { font-size: 19px; font-weight: 900; letter-spacing: -1px; }
+.po-canto i { font-style: normal; font-size: 15px; }
+.po-canto.po-baixo { top: auto; left: auto; bottom: 5px; right: 6px; transform: rotate(180deg); }
+.po-meio { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 34px; line-height: 1; pointer-events: none; }
+.po-meio.po-as { font-size: 44px; }
+.po-meio.po-figura { flex-direction: column; inset: 20% 30%; border-radius: 6px; border: 1.5px solid currentColor; opacity: .95;
+  background: radial-gradient(circle at 50% 30%, #fff 0%, #f6ecd2 70%); }
+.po-meio.po-figura b { font-size: clamp(16px, 5.5vw, 24px); font-weight: 900; }
+.po-meio.po-figura i { font-style: normal; font-size: 18px; }
+.po-sel { transform: translateY(-16px); box-shadow: 0 0 0 3px #e9c46a, 0 10px 16px #0007, inset 0 0 0 3px #fff, inset 0 0 0 4px #e3dccb; }
+.po-nova { box-shadow: 0 0 0 3px #52d273, 0 2px 6px #0006, inset 0 0 0 3px #fff, inset 0 0 0 4px #e3dccb; animation: po-chega .45s cubic-bezier(.2,.8,.2,1); }
+.po-presa { position: absolute; bottom: 2px; left: 0; right: 0; text-align: center; font: 800 9px system-ui, sans-serif; color: #8c2f25; }
+.po-peq { width: 40px; height: 56px; border-radius: 6px; }
+.po-peq .po-canto b { font-size: 12px; } .po-peq .po-canto i { font-size: 10px; }
+.po-peq .po-canto.po-baixo { display: none; }
+.po-peq .po-meio { font-size: 20px; } .po-peq .po-meio.po-figura { inset: 14px 6px 4px; border: 0; background: none; } .po-peq .po-meio.po-figura b { font-size: 14px; } .po-peq .po-meio.po-figura i { display: none; }
+/* movimentos */
+.po-dar { animation: po-dar .42s cubic-bezier(.2,.8,.2,1) both; }
+.po-cair { animation: po-cair .35s cubic-bezier(.2,.8,.2,1); }
+@keyframes po-dar { from { opacity: 0; transform: translateY(-120px) rotate(-12deg) scale(.6); } to { opacity: 1; transform: none; } }
+@keyframes po-cair { from { opacity: 0; transform: translateY(-40px) rotate(8deg) scale(1.1); } to { opacity: 1; transform: none; } }
+@keyframes po-chega { from { opacity: 0; transform: translateY(-70px) scale(.8); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .po-dar, .po-cair, .po-nova, .po-ativo, .po-bater { animation: none !important; } }
 .po-mao { margin: 10px 0; }
 .po-cartas { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding-top: 16px; }
-.po-cartas .po-carta { width: calc((100% - 24px) / 5); max-width: 74px; height: auto; aspect-ratio: 74 / 104; }
+.po-cartas .po-carta { width: calc((100% - 24px) / 5); max-width: 78px; height: auto; aspect-ratio: 74 / 104; }
+.po-cartas .po-carta .po-meio { font-size: clamp(22px, 7vw, 34px); }
 .po-org { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; margin-top: 8px; font-size: 13px; color: #c9dccb; }
 .po-org button { border: 1px solid #ffffff33; background: #ffffff14; color: #fff; border-radius: 9px; padding: 6px 10px; font-weight: 600; }
 .po-org small { width: 100%; text-align: center; }

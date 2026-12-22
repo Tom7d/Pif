@@ -1,11 +1,12 @@
 // Mesa pela internet do Pif da Mesa: tela que abre por cima do app (ou sozinha no navegador).
 import { render } from 'preact'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { bateCom, descarteParaBater, nomeCarta, organizar, SIMBOLO, nomeValor, vermelha, type Carta } from '../../compartilhado/cartas.ts'
 import type { Acao, Evento, Visao } from '../../compartilhado/mesa.ts'
 import { AVATARES } from '../../compartilhado/mesa.ts'
-import { conectar, criarMesa, esquecer, infoMesa, mesasSalvas, normalizarCodigo, SERVIDOR, type Conexao, type Estado } from './conexao.ts'
+import { conectar, criarMesa, esquecer, infoMesa, mesasSalvas, normalizarCodigo, SERVIDOR, type Conexao, type Estado, type Ouvintes } from './conexao.ts'
 import { dinheiro, gerarImagem, jsQR, lerFoto, qrcode, salvarImagem, type Resumo } from './foto.ts'
+import { treinoLocal, type OpcoesTreino } from './treino.ts'
 import estilo from './estilo.css'
 
 const REACOES = ['😂', '😡', '👏', '😱', '🔥', '🙏', '😎', '💸', 'Dobro!', 'Tá blefando', 'Agora vai', 'Bate logo!', 'Que sorte!', 'Boa!']
@@ -28,11 +29,17 @@ function bip(freq = 880, dur = 0.18) {
 
 // ====================================================================== cartas
 
-function CartaV({ c, sel, nova, presa, pequena, onClick }: { c: Carta; sel?: boolean; nova?: boolean; presa?: boolean; pequena?: boolean; onClick?: () => void }) {
+/** Carta com os cantos (número e naipe) e o naipe grande no meio. Figuras (J, Q, K) e o Ás ganham um desenho próprio. */
+function CartaV({ c, sel, nova, presa, pequena, onClick, entra, atraso }: { c: Carta; sel?: boolean; nova?: boolean; presa?: boolean; pequena?: boolean; onClick?: () => void; entra?: 'dar' | 'cair'; atraso?: number }) {
+  const v = nomeValor(c.valor)
+  const n = SIMBOLO[c.naipe]
+  const figura = c.valor >= 11
   return (
-    <button type="button" class={`po-carta ${vermelha(c) ? 'po-verm' : ''} ${sel ? 'po-sel' : ''} ${nova ? 'po-nova' : ''} ${pequena ? 'po-peq' : ''}`} onClick={onClick} aria-label={nomeCarta(c)} disabled={!onClick}>
-      <span class="po-cv">{nomeValor(c.valor)}</span>
-      <span class="po-cn">{SIMBOLO[c.naipe]}</span>
+    <button type="button" data-carta={c.id} class={`po-carta ${vermelha(c) ? 'po-verm' : ''} ${sel ? 'po-sel' : ''} ${nova ? 'po-nova' : ''} ${pequena ? 'po-peq' : ''} ${entra ? `po-${entra}` : ''}`}
+      style={atraso ? { animationDelay: `${atraso}ms` } : undefined} onClick={onClick} aria-label={nomeCarta(c)} disabled={!onClick}>
+      <span class="po-canto"><b>{v}</b><i>{n}</i></span>
+      <span class={`po-meio ${figura ? 'po-figura' : c.valor === 1 ? 'po-as' : ''}`}>{figura ? <><b>{v}</b><i>{n}</i></> : n}</span>
+      <span class="po-canto po-baixo"><b>{v}</b><i>{n}</i></span>
       {presa && <span class="po-presa">do lixo</span>}
     </button>
   )
@@ -40,17 +47,31 @@ function CartaV({ c, sel, nova, presa, pequena, onClick }: { c: Carta; sel?: boo
 
 function Verso({ qtd, onClick, ativo }: { qtd: number; onClick?: () => void; ativo?: boolean }) {
   return (
-    <button type="button" class={`po-verso ${ativo ? 'po-ativo' : ''}`} onClick={onClick} disabled={!onClick}>
-      <span>MONTE</span><b>{qtd}</b>
+    <button type="button" class={`po-verso ${ativo ? 'po-ativo' : ''}`} onClick={onClick} disabled={!onClick} aria-label={`Monte, ${qtd} cartas`}>
+      <span class="po-verso-in"><i>♠</i><b>{qtd}</b><small>MONTE</small></span>
     </button>
   )
 }
 
 // ====================================================================== início
 
-function Inicio({ aoEntrar, codigoInicial, fechar }: { aoEntrar: (codigo: string, entrada: { nome: string; avatar: string; pin?: string; espectador?: boolean }) => void; codigoInicial: string; fechar?: () => void }) {
+/** Escolha de dicas: o mesmo para a mesa pela internet e para o treino. */
+function EscolhaDicas({ dicas, mudar }: { dicas: boolean; mudar: (d: boolean) => void }) {
+  return (
+    <div class="po-campo">Tipo de jogo
+      <div class="po-modos">
+        <button type="button" class={dicas ? 'po-on' : ''} onClick={() => mudar(true)}><b>💡 Com dicas</b><small>Avisa quando dá para bater e arruma as cartas por jogos.</small></button>
+        <button type="button" class={!dicas ? 'po-on' : ''} onClick={() => mudar(false)}><b>🙈 Sem dicas (com blefe)</b><small>Jogo limpo: ninguém avisa nada. O botão de bater fica sempre lá; quem bater errado fica de castigo na mão e só bate com carta do monte.</small></button>
+      </div>
+    </div>
+  )
+}
+
+function Inicio({ aoEntrar, aoTreinar, codigoInicial, fechar }: { aoEntrar: (codigo: string, entrada: { nome: string; avatar: string; pin?: string; espectador?: boolean }) => void; aoTreinar: (o: OpcoesTreino) => void; codigoInicial: string; fechar?: () => void }) {
   const [perfil, setPerfil] = useState(lerPerfil)
-  const [aba, setAba] = useState<'entrar' | 'criar'>(codigoInicial ? 'entrar' : 'criar')
+  const [aba, setAba] = useState<'entrar' | 'criar' | 'treino'>(codigoInicial ? 'entrar' : 'criar')
+  const [dicas, setDicas] = useState(true)
+  const [robos, setRobos] = useState(3)
   const [codigo, setCodigo] = useState(codigoInicial.replace('PIF-', ''))
   const [pin, setPin] = useState('')
   const [precisaPin, setPrecisaPin] = useState(false)
@@ -81,7 +102,7 @@ function Inicio({ aoEntrar, codigoInicial, fechar }: { aoEntrar: (codigo: string
     if (pinNovo && !/^\d{4}$/.test(pinNovo)) { setMsg('O PIN precisa ter 4 números (ou deixe vazio).'); return }
     setOcupado(true); setMsg('')
     try {
-      const { codigo: c } = await criarMesa({ nome: nomeMesa, pin: pinNovo || undefined, opcoes: { tempoJogada: tempo } })
+      const { codigo: c } = await criarMesa({ nome: nomeMesa, pin: pinNovo || undefined, opcoes: { tempoJogada: tempo, dicas } })
       aoEntrar(c, { nome: perfil.nome, avatar: perfil.avatar, pin: pinNovo || undefined })
     } catch (err) { setMsg((err as Error).message) } finally { setOcupado(false) }
   }
@@ -99,7 +120,7 @@ function Inicio({ aoEntrar, codigoInicial, fechar }: { aoEntrar: (codigo: string
         <div><b>🌐 Pif pela internet</b><small>Cada um na sua rede: Wi-Fi ou dados móveis</small></div>
         {fechar && <button type="button" class="po-x" onClick={fechar} aria-label="Fechar">✕</button>}
       </header>
-      {!SERVIDOR && <p class="po-aviso">Este app ainda não tem o endereço do servidor. Veja o passo a passo no GitHub (LEIA-ME).</p>}
+      {!SERVIDOR && aba !== 'treino' && <p class="po-aviso">Este app ainda não tem o endereço do servidor. O treino contra robôs funciona mesmo assim.</p>}
       {salvas.length > 0 && (
         <section class="po-card">
           <h3>Voltar para a mesa</h3>
@@ -118,14 +139,28 @@ function Inicio({ aoEntrar, codigoInicial, fechar }: { aoEntrar: (codigo: string
       <div class="po-abas">
         <button type="button" class={aba === 'criar' ? 'po-on' : ''} onClick={() => setAba('criar')}>Criar mesa</button>
         <button type="button" class={aba === 'entrar' ? 'po-on' : ''} onClick={() => setAba('entrar')}>Entrar com código</button>
+        <button type="button" class={aba === 'treino' ? 'po-on' : ''} onClick={() => setAba('treino')}>🤖 Treinar</button>
       </div>
-      {aba === 'criar' ? (
+      {aba === 'treino' ? (
+        <form class="po-card" onSubmit={(e) => { e.preventDefault(); if (validar()) aoTreinar({ robos, dicas, tempoJogada: tempo, nome: perfil.nome, avatar: perfil.avatar }) }}>
+          <p class="po-info">Jogue contra robôs com as mesmas regras da mesa pela internet. Não precisa de internet e não vale nada: é só para treinar.</p>
+          <div class="po-campo">Quantos robôs
+            <div class="po-opcoes">{[1, 2, 3, 4, 5].map((n) => <button type="button" key={n} class={n === robos ? 'po-on' : ''} onClick={() => setRobos(n)}>{n}</button>)}</div>
+          </div>
+          <EscolhaDicas dicas={dicas} mudar={setDicas} />
+          <div class="po-campo">Tempo para cada jogada
+            <div class="po-opcoes">{[20, 40, 60, 90].map((t) => <button type="button" key={t} class={t === tempo ? 'po-on' : ''} onClick={() => setTempo(t)}>{t}s</button>)}</div>
+          </div>
+          <button class="po-btn po-prim po-grande">Começar treino</button>
+        </form>
+      ) : aba === 'criar' ? (
         <form class="po-card" onSubmit={criar}>
           <label class="po-campo">Nome da mesa<input value={nomeMesa} maxLength={40} onInput={(e) => setNomeMesa((e.target as HTMLInputElement).value)} /></label>
           <label class="po-campo">PIN (opcional, 4 números)<input value={pinNovo} inputMode="numeric" maxLength={4} onInput={(e) => setPinNovo((e.target as HTMLInputElement).value.replace(/\D/g, ''))} placeholder="Só entra quem souber" /></label>
           <div class="po-campo">Tempo para cada jogada
             <div class="po-opcoes">{[20, 40, 60, 90].map((t) => <button type="button" key={t} class={t === tempo ? 'po-on' : ''} onClick={() => setTempo(t)}>{t}s</button>)}</div>
           </div>
+          <EscolhaDicas dicas={dicas} mudar={setDicas} />
           <button class="po-btn po-prim po-grande" disabled={ocupado || !SERVIDOR}>{ocupado ? 'Criando…' : 'Criar mesa'}</button>
           <p class="po-ajuda">Depois é só mandar o código (ex.: PIF-4821) ou o link para os amigos. Quem não tem o app joga pelo navegador.</p>
         </form>
@@ -160,9 +195,39 @@ function Prazo({ prazo, total, agora }: { prazo: number | null | undefined; tota
   return <div class={`po-prazo ${falta < 6000 ? 'po-pouco' : ''}`}><i style={{ width: `${p * 100}%` }} /><span>{Math.ceil(falta / 1000)}s</span></div>
 }
 
-function Mesa({ v, conn, estado, sair, reacoes }: { v: Visao; conn: Conexao; estado: Estado; sair: () => void; reacoes: { id: number; de: string; r: string }[] }) {
+/** Movimento suave das cartas da mão quando mudam de lugar (arrumar, comprar, descartar). */
+function useMovimentoSuave(container: { current: HTMLElement | null }, chave: string) {
+  const antes = useRef(new Map<string, DOMRect>())
+  useLayoutEffect(() => {
+    const el = container.current
+    if (!el) return
+    const reduzir = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const novas = new Map<string, DOMRect>()
+    el.querySelectorAll<HTMLElement>('[data-carta]').forEach((c) => {
+      const id = c.dataset.carta!
+      const r = c.getBoundingClientRect()
+      novas.set(id, r)
+      const velho = antes.current.get(id)
+      if (!velho || reduzir) return
+      const dx = velho.left - r.left
+      const dy = velho.top - r.top
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return
+      c.style.transition = 'none'
+      c.style.transform = `translate(${dx}px, ${dy}px)`
+      requestAnimationFrame(() => {
+        c.style.transition = 'transform 280ms cubic-bezier(.2,.8,.2,1)'
+        c.style.transform = ''
+      })
+    })
+    antes.current = novas
+  }, [chave])
+}
+
+function Mesa({ v, conn, estado, sair, reacoes, treino }: { v: Visao; conn: Conexao; estado: Estado; sair: () => void; reacoes: { id: number; de: string; r: string }[]; treino?: boolean }) {
   const eu = v.eu!
   const h = v.mao
+  const dicas = v.opcoes.dicas !== false
+  const castigado = Boolean(h?.castigados?.includes(eu.id))
   const nome = (id: string | null | undefined) => v.jogadores.find((j) => j.id === id)?.nome ?? '?'
   const [ordem, setOrdem] = useState<string[]>([])
   const [sel, setSel] = useState<string | null>(null)
@@ -180,19 +245,29 @@ function Mesa({ v, conn, estado, sair, reacoes }: { v: Visao; conn: Conexao; est
     setOrdem((o) => {
       const fica = o.filter((id) => ids.includes(id))
       const novas = ids.filter((id) => !fica.includes(id))
-      if (!fica.length && novas.length) return organizar(minhas, 'jogos').map((c) => c.id)
+      // Com dicas, a mão já chega arrumada por jogos. Sem dicas, fica na ordem em que veio.
+      if (!fica.length && novas.length) return dicas ? organizar(minhas, 'jogos').map((c) => c.id) : ids
       return [...fica, ...novas]
     })
   }, [minhas.map((c) => c.id).join()])
   useEffect(() => { if (modoOrg) { setOrdem(organizar(minhas, modoOrg).map((c) => c.id)); setModoOrg(null) } }, [modoOrg])
   const mao = ordem.map((id) => minhas.find((c) => c.id === id)).filter(Boolean) as Carta[]
+  const caixaMao = useRef<HTMLDivElement>(null)
+  useMovimentoSuave(caixaMao, mao.map((c) => c.id).join())
+  // Animação de dar as cartas: só na primeira vez que a mão aparece.
+  const maoDada = useRef<number | null>(null)
+  const darAgora = Boolean(h && mao.length && maoDada.current !== h.numero)
+  useEffect(() => { if (darAgora && h) maoDada.current = h.numero }, [darAgora, h?.numero])
 
   const minhaVez = h?.fase === 'jogo' && h.daVez === eu.id
   const rv = h?.reivindicacao
-  const possoBaterLixo = Boolean(h?.fase === 'jogo' && rv && rv.de !== eu.id && h.ordem.includes(eu.id) && bateCom(minhas, rv.carta as Carta))
-  const possoBater = Boolean(minhaVez && h!.etapa === 'descartar' && descarteParaBater(minhas, v.proibida ?? undefined))
+  // Com dicas: o botão de bater só aparece (piscando) quando dá. Sem dicas: está sempre lá, e errar dá castigo.
+  const podeTentarLixo = Boolean(h?.fase === 'jogo' && rv && rv.de !== eu.id && h.ordem.includes(eu.id) && !castigado)
+  const possoBaterLixo = podeTentarLixo && (dicas ? Boolean(bateCom(minhas, rv!.carta as Carta)) : true)
+  const naVezDescartar = Boolean(minhaVez && h!.etapa === 'descartar')
+  const possoBater = naVezDescartar && (dicas ? Boolean(descarteParaBater(minhas, v.proibida ?? undefined)) : !(castigado && v.proibida))
   useEffect(() => { if (minhaVez) { vibrar([60, 40, 60]); bip() } }, [minhaVez, h?.numero])
-  useEffect(() => { if (possoBaterLixo) { vibrar(200); bip(1200, 0.25) } }, [possoBaterLixo, rv?.carta?.id])
+  useEffect(() => { if (dicas && possoBaterLixo) { vibrar(200); bip(1200, 0.25) } }, [possoBaterLixo, rv?.carta?.id])
 
   function tocarCarta(c: Carta) {
     if (minhaVez && h!.etapa === 'descartar') {
@@ -271,10 +346,11 @@ function Mesa({ v, conn, estado, sair, reacoes }: { v: Visao; conn: Conexao; est
     const jogando = h.ordem.includes(eu.id)
     painel = (
       <div class="po-painel">
-        {possoBaterLixo && <button type="button" class="po-btn po-bater po-grande" onClick={() => agir({ tipo: 'bater-lixo', cartaId: rv!.carta.id })}>{rv!.pediu ? '⏳ Pedido feito…' : `BATER com o ${nomeCarta(rv!.carta as Carta)}!`}</button>}
+        {possoBaterLixo && <button type="button" class={`po-btn po-grande ${dicas ? 'po-bater' : 'po-bater-limpo'}`} onClick={() => agir({ tipo: 'bater-lixo', cartaId: rv!.carta.id })}>{rv!.pediu ? '⏳ Pedido feito…' : `${dicas ? '' : '🙊 '}BATER com o ${nomeCarta(rv!.carta as Carta)}${dicas ? '!' : '?'}`}</button>}
+        {castigado && <p class="po-castigo">🚫 Você tocou em bater sem ter jogo. Nesta mão só pode bater com carta que comprar do monte.</p>}
         {minhaVez && (h.etapa === 'comprar' || h.etapa === 'reivindicar') && <p class="po-info"><b>Compre:</b> toque no monte ou na carta do lixo.</p>}
         {minhaVez && h.etapa === 'descartar' && (<>
-          {possoBater && <button type="button" class="po-btn po-bater po-grande" onClick={() => agir({ tipo: 'bater' })}>🏆 BATER!</button>}
+          {possoBater && <button type="button" class={`po-btn po-grande ${dicas ? 'po-bater' : 'po-bater-limpo'}`} onClick={() => agir({ tipo: 'bater' })}>{dicas ? '🏆 BATER!' : '🏆 Bater'}</button>}
           <p class="po-info">Toque numa carta e toque de novo para jogar fora{v.proibida ? ' (a que veio do lixo não pode voltar agora)' : ''}.</p>
           {sel && <button type="button" class="po-btn po-prim" onClick={() => agir({ tipo: 'descartar', cartaId: sel })}>Jogar fora {nomeCarta(minhas.find((c) => c.id === sel)!)}</button>}
         </>)}
@@ -297,9 +373,9 @@ function Mesa({ v, conn, estado, sair, reacoes }: { v: Visao; conn: Conexao; est
   return (
     <div class="po-mesa">
       <header class="po-topo">
-        <div><b>Mesa {v.codigo}</b><small><i class={`po-ponto po-${estado}`} />{estado === 'conectado' ? v.nome : estado === 'caiu' ? 'Sem internet… tentando voltar' : 'Conectando…'}</small></div>
+        <div><b>{treino ? '🤖 Treino' : `Mesa ${v.codigo}`}</b><small><i class={`po-ponto po-${estado}`} />{treino ? `${dicas ? '💡 com dicas' : '🙈 sem dicas'} · não vale nada` : estado === 'conectado' ? `${v.nome} · ${dicas ? '💡 com dicas' : '🙈 sem dicas'}` : estado === 'caiu' ? 'Sem internet… tentando voltar' : 'Conectando…'}</small></div>
         <div class="po-linha">
-          <button type="button" class="po-btn po-fraco" onClick={convidar}>Convidar</button>
+          {!treino && <button type="button" class="po-btn po-fraco" onClick={convidar}>Convidar</button>}
           <button type="button" class="po-btn po-fraco" onClick={() => setMenu(true)} aria-label="Menu">☰</button>
           <button type="button" class="po-x" onClick={sair} aria-label="Fechar">✕</button>
         </div>
@@ -312,6 +388,7 @@ function Mesa({ v, conn, estado, sair, reacoes }: { v: Visao; conn: Conexao; est
             h?.compradorId === j.id && '🌑 escuro',
             h?.dobrouId === j.id && '✌️ dobrou',
             h && h.decisoes[j.id] === 'fora' && 'fora',
+            h?.castigados?.includes(j.id) && '🙊 errou a batida',
             !j.sentado && 'assistindo',
           ].filter(Boolean)
           const reac = reacoes.filter((r) => r.de === j.id).slice(-1)[0]
@@ -339,7 +416,7 @@ function Mesa({ v, conn, estado, sair, reacoes }: { v: Visao; conn: Conexao; est
         <div class="po-centro">
           <Verso qtd={h.monteQtd} ativo={monteAtivo} onClick={monteAtivo ? () => agir({ tipo: 'comprar', de: 'monte' }) : undefined} />
           <div class="po-lixo">
-            {h.lixoTopo ? <CartaV c={h.lixoTopo as Carta} onClick={monteAtivo ? () => agir({ tipo: 'comprar', de: 'lixo' }) : undefined} /> : <span class="po-vazio">lixo</span>}
+            {h.lixoTopo ? <CartaV key={(h.lixoTopo as Carta).id} entra="cair" c={h.lixoTopo as Carta} onClick={monteAtivo ? () => agir({ tipo: 'comprar', de: 'lixo' }) : undefined} /> : <span class="po-vazio">lixo</span>}
             <small>{h.reivindicacao ? `${nome(h.reivindicacao.de)} jogou fora` : 'lixo'}</small>
           </div>
         </div>
@@ -349,8 +426,10 @@ function Mesa({ v, conn, estado, sair, reacoes }: { v: Visao; conn: Conexao; est
 
       {mao.length > 0 && (
         <section class="po-mao">
-          <div class="po-cartas">{mao.map((c) => <CartaV key={c.id} c={c} sel={sel === c.id} nova={v.comprada === c.id} presa={v.proibida === c.id} onClick={() => tocarCarta(c)} />)}</div>
-          <div class="po-org">Arrumar: <button type="button" onClick={() => setModoOrg('jogos')}>Por jogos</button><button type="button" onClick={() => setModoOrg('naipe')}>Naipe</button><button type="button" onClick={() => setModoOrg('numero')}>Número</button><small>Fora da sua vez, toque em duas cartas para trocar de lugar.</small></div>
+          <div class="po-cartas" ref={caixaMao}>{mao.map((c, i) => <CartaV key={c.id} c={c} sel={sel === c.id} nova={v.comprada === c.id} presa={v.proibida === c.id} entra={darAgora ? 'dar' : undefined} atraso={darAgora ? i * 70 : undefined} onClick={() => tocarCarta(c)} />)}</div>
+          {dicas
+            ? <div class="po-org">Arrumar: <button type="button" onClick={() => setModoOrg('jogos')}>Por jogos</button><button type="button" onClick={() => setModoOrg('naipe')}>Naipe</button><button type="button" onClick={() => setModoOrg('numero')}>Número</button><small>Fora da sua vez, toque em duas cartas para trocar de lugar.</small></div>
+            : <div class="po-org"><small>Sem dicas: arrume você mesmo. Fora da sua vez, toque em duas cartas para trocar de lugar.</small></div>}
         </section>
       )}
 
@@ -360,7 +439,7 @@ function Mesa({ v, conn, estado, sair, reacoes }: { v: Visao; conn: Conexao; est
       </div>
       {painelReacao && <div class="po-reacoes">{REACOES.map((r) => <button type="button" key={r} onClick={() => { conn.reagir(r); setPainelReacao(false) }}>{r}</button>)}</div>}
       {verLog && <Historico v={v} />}
-      {menu && <Menu v={v} conn={conn} fechar={() => setMenu(false)} />}
+      {menu && <Menu v={v} conn={conn} fechar={() => setMenu(false)} treino={treino} />}
     </div>
   )
 }
@@ -388,7 +467,7 @@ function Historico({ v }: { v: Visao }) {
   )
 }
 
-function Menu({ v, conn, fechar }: { v: Visao; conn: Conexao; fechar: () => void }) {
+function Menu({ v, conn, fechar, treino }: { v: Visao; conn: Conexao; fechar: () => void; treino?: boolean }) {
   const eu = v.eu!
   const h = v.mao
   const emMao = Boolean(h && h.fase !== 'fim')
@@ -422,18 +501,26 @@ function Menu({ v, conn, fechar }: { v: Visao; conn: Conexao; fechar: () => void
             <button type="button" class="po-btn" onClick={() => agir({ tipo: eu.sentado ? 'levantar' : 'sentar' })}>{eu.sentado ? '👀 Só assistir (sair das próximas mãos)' : '🪑 Sentar para jogar'}</button>
           ) : null}
           {eu.anfitriao && (<>
-            <h4>Anfitrião</h4>
-            <button type="button" class="po-btn" onClick={() => arquivo.current?.click()}>📷 Saldos da foto (mesa anterior)</button>
-            <input ref={arquivo} type="file" accept="image/*" style={{ display: 'none' }} onChange={escolherFoto} />
-            {v.saldosPendentes.length > 0 && <p class="po-info">Esperando entrar: {v.saldosPendentes.map((p) => `${p.nome} (${dinheiro(p.centavos)})`).join(', ')}</p>}
+            <h4>{treino ? 'Treino' : 'Anfitrião'}</h4>
+            {!treino && <>
+              <button type="button" class="po-btn" onClick={() => arquivo.current?.click()}>📷 Saldos da foto (mesa anterior)</button>
+              <input ref={arquivo} type="file" accept="image/*" style={{ display: 'none' }} onChange={escolherFoto} />
+              {v.saldosPendentes.length > 0 && <p class="po-info">Esperando entrar: {v.saldosPendentes.map((p) => `${p.nome} (${dinheiro(p.centavos)})`).join(', ')}</p>}
+            </>}
+            <div class="po-campo">Tipo de jogo {emMao && <small>(muda entre uma mão e outra)</small>}
+              <div class="po-opcoes">
+                <button type="button" disabled={emMao} class={v.opcoes.dicas !== false ? 'po-on' : ''} onClick={() => conn.acao({ tipo: 'opcoes', opcoes: { dicas: true } })}>💡 Com dicas</button>
+                <button type="button" disabled={emMao} class={v.opcoes.dicas === false ? 'po-on' : ''} onClick={() => conn.acao({ tipo: 'opcoes', opcoes: { dicas: false } })}>🙈 Sem dicas (blefe)</button>
+              </div>
+            </div>
             <div class="po-campo">Tempo de cada jogada
               <div class="po-opcoes">{[20, 40, 60, 90].map((t) => <button type="button" key={t} class={t === v.opcoes.tempoJogada ? 'po-on' : ''} onClick={() => conn.acao({ tipo: 'opcoes', opcoes: { tempoJogada: t } })}>{t}s</button>)}</div>
             </div>
-            <div class="po-campo">Tirar alguém da mesa
+            {!treino && <div class="po-campo">Tirar alguém da mesa
               <div class="po-opcoes">{v.jogadores.filter((j) => j.id !== eu.id).map((j) => <button type="button" key={j.id} onClick={() => setConfirmar({ texto: `Tirar ${j.nome} da mesa?${emMao && h!.ordem.includes(j.id) ? `\nComo está jogando, ${j.nome} perde esta mão.` : ''}`, fazer: () => agir({ tipo: 'expulsar', jogadorId: j.id }) })}>{j.avatar} {j.nome}{j.conectado ? '' : ' (sem sinal)'}</button>)}</div>
-            </div>
+            </div>}
             {emMao && <button type="button" class="po-btn" onClick={() => setConfirmar({ texto: 'Cancelar esta mão? Ninguém ganha nem perde.', fazer: () => agir({ tipo: 'cancelar-mao' }) })}>Cancelar a mão</button>}
-            <button type="button" class="po-btn po-perigo" disabled={emMao} onClick={() => setConfirmar({ texto: 'Encerrar a mesa e ver o resumo da noite?', fazer: () => agir({ tipo: 'encerrar' }) })}>Encerrar a mesa (resumo da noite)</button>
+            <button type="button" class="po-btn po-perigo" disabled={emMao} onClick={() => setConfirmar({ texto: treino ? 'Terminar o treino e ver o resumo?' : 'Encerrar a mesa e ver o resumo da noite?', fazer: () => agir({ tipo: 'encerrar' }) })}>{treino ? 'Terminar o treino (resumo)' : 'Encerrar a mesa (resumo da noite)'}</button>
           </>)}
           {msg && <p class="po-erro">{msg}</p>}
           <button type="button" class="po-btn po-fraco" onClick={fechar}>Fechar</button>
@@ -478,7 +565,7 @@ function ResumoNoite({ r, sair, novaMesa }: { r: Resumo; sair: () => void; novaM
 // ====================================================================== app
 
 function App({ fechar, codigoInicial }: { fechar?: () => void; codigoInicial: string }) {
-  const [tela, setTela] = useState<{ codigo: string; entrada: { nome: string; avatar: string; pin?: string; espectador?: boolean } } | null>(null)
+  const [tela, setTela] = useState<{ codigo: string; entrada: { nome: string; avatar: string; pin?: string; espectador?: boolean }; treino?: OpcoesTreino } | null>(null)
   const [v, setV] = useState<Visao | null>(null)
   const [estado, setEstado] = useState<Estado>('conectando')
   const [aviso, setAviso] = useState<{ msg: string; id: number } | null>(null)
@@ -493,7 +580,7 @@ function App({ fechar, codigoInicial }: { fechar?: () => void; codigoInicial: st
   useEffect(() => {
     if (!tela) return
     setV(null)
-    const c = conectar(tela.codigo, tela.entrada, {
+    const ouvintes: Ouvintes = {
       estado: (nv, eventos: Evento[]) => {
         vRef.current = nv
         setV(nv)
@@ -504,37 +591,41 @@ function App({ fechar, codigoInicial }: { fechar?: () => void; codigoInicial: st
           if (e.tipo === 'dobrou') avisar(`✌️ ${nome} dobrou: vai para ${dinheiro(e.valor)}`)
           if (e.tipo === 'embaralhou') avisar('🔀 O monte acabou: o lixo foi embaralhado.')
           if (e.tipo === 'mao-anulada') avisar(`Mão sem jogo: ${e.motivo}`)
+          if (e.tipo === 'errou-batida') { avisar(`🙊 ${nome} tocou em bater sem ter jogo! Agora só bate com carta do monte.`); if (e.jogadorId === nv.eu?.id) vibrar([300]) }
         }
         // Mesa nova "continuando os saldos": o anfitrião coloca os saldos assim que entra.
-        if (saldosRef.current && nv.eu?.anfitriao) { c.acao({ tipo: 'saldos-anteriores', saldos: saldosRef.current }); saldosRef.current = null }
+        if (saldosRef.current && nv.eu?.anfitriao) { conn.current?.acao({ tipo: 'saldos-anteriores', saldos: saldosRef.current }); saldosRef.current = null }
       },
       conexao: setEstado,
       erro: (msg, fatal) => { avisar(msg); if (fatal) { setTela(null); setV(null) } },
       reacao: (de, r) => { const id = Math.random(); setReacoes((l) => [...l.slice(-12), { id, de, r }]); setTimeout(() => setReacoes((l) => l.filter((x) => x.id !== id)), 3500) },
       precisaNome: () => { avisar('Essa mesa não reconheceu este celular. Entre de novo com seu nome.'); setTela(null) },
-    })
+    }
+    // Treino contra robôs roda no próprio celular; a mesa pela internet fala com o servidor.
+    const c = tela.treino ? treinoLocal(tela.treino, ouvintes) : conectar(tela.codigo, tela.entrada, ouvintes)
     conn.current = c
     return () => c.fechar()
-  }, [tela?.codigo])
+  }, [tela])
   const saldosRef = useRef<{ nome: string; centavos: number }[] | null>(null)
   useEffect(() => { saldosRef.current = saldosParaNova }, [saldosParaNova])
 
   const sair = () => { conn.current?.fechar(); setTela(null); setV(null); if (fechar) fechar() }
 
   let corpo: preact.JSX.Element
-  if (!tela) corpo = <Inicio codigoInicial={codigoInicial} fechar={fechar} aoEntrar={(codigo, entrada) => setTela({ codigo, entrada })} />
+  if (!tela) corpo = <Inicio codigoInicial={codigoInicial} fechar={fechar} aoEntrar={(codigo, entrada) => setTela({ codigo, entrada })} aoTreinar={(o) => setTela({ codigo: 'TREINO', entrada: { nome: o.nome, avatar: o.avatar }, treino: o })} />
   else if (!v || !v.eu) corpo = <div class="po-carregando"><b>♠</b><p>{estado === 'caiu' ? 'Sem internet… tentando de novo' : `Entrando na mesa ${tela.codigo}…`}</p><button type="button" class="po-btn" onClick={() => { conn.current?.fechar(); setTela(null) }}>Voltar</button></div>
+  else if (v.encerrada && v.resumo && tela.treino) corpo = <ResumoNoite r={v.resumo as Resumo} sair={() => { conn.current?.fechar(); setTela(null); setV(null) }} />
   else if (v.encerrada && v.resumo) corpo = <ResumoNoite r={v.resumo as Resumo} sair={() => { esquecer(v.codigo); sair() }} novaMesa={v.eu.anfitriao ? async () => {
     try {
       const saldos = (v.resumo as Resumo).saldos.map((s) => ({ nome: s.nome, centavos: s.centavos }))
-      const { codigo } = await criarMesa({ nome: v.nome, opcoes: { tempoJogada: v.opcoes.tempoJogada } })
+      const { codigo } = await criarMesa({ nome: v.nome, opcoes: { tempoJogada: v.opcoes.tempoJogada, dicas: v.opcoes.dicas } })
       esquecer(v.codigo)
       saldosRef.current = saldos
       setSaldosParaNova(saldos)
       setTela({ codigo, entrada: { nome: v.eu!.nome, avatar: v.eu!.avatar } })
     } catch (err) { avisar((err as Error).message) }
   } : undefined} />
-  else corpo = <Mesa v={v} conn={conn.current!} estado={estado} sair={sair} reacoes={reacoes} />
+  else corpo = <Mesa v={v} conn={conn.current!} estado={estado} sair={tela.treino ? () => { conn.current?.fechar(); setTela(null); setV(null) } : sair} reacoes={reacoes} treino={Boolean(tela.treino)} />
 
   return (
     <div class="po-raiz">

@@ -40,7 +40,7 @@ async function api<T>(caminho: string, corpo?: unknown): Promise<T> {
   return dados as T
 }
 
-export const criarMesa = (dados: { nome?: string; pin?: string; opcoes?: Record<string, number> }) => api<{ codigo: string }>('/api/mesas', dados)
+export const criarMesa = (dados: { nome?: string; pin?: string; opcoes?: Record<string, number | boolean> }) => api<{ codigo: string }>('/api/mesas', dados)
 export const infoMesa = (codigo: string) => api<{ existe: boolean; nome?: string; temPin?: boolean; encerrada?: boolean; jogadores?: { nome: string; avatar: string }[] }>(`/api/mesas/${encodeURIComponent(codigo)}`)
 
 export type Estado = 'conectando' | 'conectado' | 'caiu' | 'erro'

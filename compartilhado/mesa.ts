@@ -16,6 +16,9 @@
 //   aí perde só o valor que ele mesmo colocou, que vai para quem bater.
 // - Depois que o primeiro jogador compra carta, ninguém sai.
 // - Acabou o tempo da jogada: o app joga sozinho (compra do monte e descarta a carta comprada).
+// - Sala SEM DICAS (jogo limpo): o app não avisa quando dá para bater e o botão de bater está sempre lá.
+//   Quem tocar em bater sem ter jogo ("blefe" ou engano) não perde a vez, mas fica de castigo nesta mão:
+//   só pode bater com uma carta que comprou do monte (não bate mais com carta do lixo).
 import { acharBatida, baralhos, bateCom, descarteParaBater, embaralhar, melhorDescarte, nomeCarta, type Carta } from './cartas.ts'
 
 export type Centavos = number
@@ -65,6 +68,8 @@ export type Mao = {
   embaralhadas: number
   /** Quem saiu da mão durante o jogo (expulso) e paga como perdedor. */
   perdedoresAusentes: string[]
+  /** Sala sem dicas: quem tocou em bater sem ter jogo. Nesta mão só bate com carta do monte. */
+  castigados: string[]
   // ---- fim ----
   vencedorId: string | null
   via: 'propria' | 'lixo' | null
@@ -93,8 +98,8 @@ export type Rodada = {
 
 export type Ajuste = { jogadorId: string; centavos: Centavos; motivo: string; origem: 'foto' | 'manual'; em: number }
 
-export type Opcoes = { tempoJogada: number; tempoDecisao: number; tempoEscuro: number; tempoBater: number }
-export const OPCOES_PADRAO: Opcoes = { tempoJogada: 40, tempoDecisao: 30, tempoEscuro: 12, tempoBater: 5 }
+export type Opcoes = { tempoJogada: number; tempoDecisao: number; tempoEscuro: number; tempoBater: number; dicas: boolean }
+export const OPCOES_PADRAO: Opcoes = { tempoJogada: 40, tempoDecisao: 30, tempoEscuro: 12, tempoBater: 5, dicas: true }
 
 export type Mesa = {
   versao: 1
@@ -147,6 +152,7 @@ export type Evento =
   | { tipo: 'dobrou'; jogadorId: string; valor: Centavos }
   | { tipo: 'sua-vez'; jogadorId: string }
   | { tipo: 'mao-anulada'; motivo: string }
+  | { tipo: 'errou-batida'; jogadorId: string }
   | { tipo: 'encerrou' }
 
 export class ErroMesa extends Error {}
@@ -199,6 +205,7 @@ function ajustarOpcoes(o: Opcoes): Opcoes {
     tempoDecisao: faixa(o.tempoDecisao, 10, 120, OPCOES_PADRAO.tempoDecisao),
     tempoEscuro: faixa(o.tempoEscuro, 5, 30, OPCOES_PADRAO.tempoEscuro),
     tempoBater: faixa(o.tempoBater, 3, 15, OPCOES_PADRAO.tempoBater),
+    dicas: o.dicas !== false,
   }
 }
 
@@ -327,7 +334,7 @@ function novaMao(m: Mesa, agora: number, aleatorio: () => number): Evento[] {
     numero: m.maoNumero, fase: 'valor', abreId: abre, proximoId: seguinteNaMesa(m, abre, participantes), participantes,
     valorInicial: null, valor: 0, compradorId: null, dobrouId: null, recusaramEscuro: [], decisoes: {},
     prazo: agora + m.opcoes.tempoDecisao * 1000,
-    ordem: [], vez: 0, etapa: 'comprar', monte: [], lixo: [], maos: {}, proibida: null, comprada: null, reivindicacao: null, embaralhadas: 0, perdedoresAusentes: [],
+    ordem: [], vez: 0, etapa: 'comprar', monte: [], lixo: [], maos: {}, proibida: null, comprada: null, reivindicacao: null, embaralhadas: 0, perdedoresAusentes: [], castigados: [],
     vencedorId: null, via: null, jogosVencedor: null, cartaBatida: null, pagamentos: {}, motivoFim: '', ultimaAcao: agora,
   }
   anotar(m, agora, `Mão ${m.maoNumero}: ${nomeDe(m, abre)} abre e escolhe o valor no escuro.`)
@@ -536,8 +543,20 @@ function resolverReivindicacao(m: Mesa, mao: Mao, agora: number): Evento[] | nul
   return [{ tipo: 'sua-vez', jogadorId: mao.ordem[mao.vez] }]
 }
 
+const semDicas = (m: Mesa) => m.opcoes.dicas === false
+const castigos = (mao: Mao) => (mao.castigados ??= [])
+
+/** Sala sem dicas: tocou em bater sem ter jogo. Não perde a vez, mas fica de castigo nesta mão. */
+function errouBatida(m: Mesa, mao: Mao, id: string, agora: number): Evento[] {
+  if (!castigos(mao).includes(id)) castigos(mao).push(id)
+  anotar(m, agora, `🙊 ${nomeDe(m, id)} tocou em bater sem ter jogo! Nesta mão, só pode bater com carta do monte.`)
+  return [{ tipo: 'errou-batida', jogadorId: id }]
+}
+
 function bater(m: Mesa, mao: Mao, id: string, agora: number): Evento[] {
-  const b = descarteParaBater(mao.maos[id], mao.proibida ?? undefined) ?? falha('Ainda não dá para bater: precisa de 3 jogos de 3 cartas.')
+  if (castigos(mao).includes(id) && mao.proibida) falha('Você errou uma batida nesta mão: agora só pode bater com carta que comprou do monte.')
+  const b = descarteParaBater(mao.maos[id], mao.proibida ?? undefined)
+  if (!b) return semDicas(m) ? errouBatida(m, mao, id, agora) : falha('Ainda não dá para bater: precisa de 3 jogos de 3 cartas.')
   mao.maos[id] = mao.maos[id].filter((c) => c.id !== b.descarte.id)
   mao.lixo.push(b.descarte)
   return terminar(m, mao, agora, id, 'propria', b.jogos)
@@ -551,7 +570,8 @@ function jogadaAutomatica(m: Mesa, mao: Mao, agora: number): Evento[] {
     eventos.push(...comprar(m, mao, id, 'monte', agora))
     if (mao.fase !== 'jogo') return eventos
   }
-  if (descarteParaBater(mao.maos[id], mao.proibida ?? undefined)) return [...eventos, ...bater(m, mao, id, agora)]
+  // Na sala sem dicas o app não bate por ninguém: quem não viu o jogo, perdeu.
+  if (!semDicas(m) && descarteParaBater(mao.maos[id], mao.proibida ?? undefined)) return [...eventos, ...bater(m, mao, id, agora)]
   const cartaId = mao.comprada && mao.comprada !== mao.proibida ? mao.comprada : melhorDescarte(mao.maos[id], mao.proibida ?? undefined).id
   anotar(m, agora, `⏱️ Acabou o tempo de ${nomeDe(m, id)}: o app jogou por ele.`)
   return [...eventos, ...descartar(m, mao, id, cartaId, agora)]
@@ -700,7 +720,8 @@ export function acao(m: Mesa, quem: string, a: Acao, agora: number, aleatorio: (
       so(!a.cartaId || a.cartaId === r!.carta.id, 'Essa carta já saiu do lixo. Veja a carta nova.')
       so(r!.de !== quem, 'Você não pode bater com a carta que você mesmo jogou fora.')
       so(h.ordem.includes(quem), 'Você não está jogando esta mão.')
-      so(Boolean(bateCom(h.maos[quem], r!.carta)), `Com o ${nomeCarta(r!.carta)} ainda não dá para bater.`)
+      so(!castigos(h).includes(quem), 'Você errou uma batida nesta mão: agora só pode bater com carta que comprou do monte.')
+      if (!bateCom(h.maos[quem], r!.carta)) return semDicas(m) ? errouBatida(m, h, quem, agora) : falha(`Com o ${nomeCarta(r!.carta)} ainda não dá para bater.`)
       if (!r!.pedidos.includes(quem)) r!.pedidos.push(quem)
       // O primeiro na ordem não precisa esperar ninguém; os outros esperam o fim da janela.
       if (r!.ordem[0] === quem) return resolverReivindicacao(m, h, agora) ?? []
@@ -751,7 +772,9 @@ export function acao(m: Mesa, quem: string, a: Acao, agora: number, aleatorio: (
     }
     case 'opcoes': {
       so(anfitriao, 'Só o anfitrião muda as opções.')
+      if (a.opcoes.dicas !== undefined && a.opcoes.dicas !== m.opcoes.dicas) so(!mao || mao.fase === 'fim', 'Dá para trocar as dicas só entre uma mão e outra.')
       m.opcoes = ajustarOpcoes({ ...m.opcoes, ...a.opcoes })
+      if (a.opcoes.dicas !== undefined) anotar(m, agora, m.opcoes.dicas ? '💡 O anfitrião ligou as dicas.' : '🙈 O anfitrião desligou as dicas: jogo limpo, com blefe.')
       return []
     }
     case 'encerrar': {
@@ -839,7 +862,7 @@ export function visao(m: Mesa, quem: string | null, agora: number) {
     agora,
     anfitriaoId: m.anfitriaoId,
     temPin: Boolean(m.pinHash),
-    opcoes: m.opcoes,
+    opcoes: { ...OPCOES_PADRAO, ...m.opcoes },
     encerrada: m.encerrada,
     proximoAbreId: m.proximoAbreId,
     ultimoValor: m.ultimoValor,
@@ -857,7 +880,7 @@ export function visao(m: Mesa, quem: string | null, agora: number) {
       lixoTopo: h.lixo[h.lixo.length - 1] ?? null, lixoQtd: h.lixo.length, monteQtd: h.monte.length, embaralhadas: h.embaralhadas,
       reivindicacao: h.reivindicacao ? { carta: h.reivindicacao.carta, de: h.reivindicacao.de, prazo: h.reivindicacao.prazo, pediu: quem ? h.reivindicacao.pedidos.includes(quem) : false } : null,
       vencedorId: h.vencedorId, via: h.via, jogosVencedor: h.fase === 'fim' ? h.jogosVencedor : null, cartaBatida: h.cartaBatida,
-      pagamentos: h.pagamentos, motivoFim: h.motivoFim,
+      pagamentos: h.pagamentos, motivoFim: h.motivoFim, castigados: h.castigados ?? [],
     },
     minhasCartas: verCartas ? minha : null,
     proibida: h && quem && h.ordem[h.vez] === quem ? h.proibida : null,

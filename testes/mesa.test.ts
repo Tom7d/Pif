@@ -333,3 +333,74 @@ test('partida completa simulada: 5 jogadores, 40 mãos, todas as regras, saldos 
   assert.equal(abriram.size, ids.length)
   console.log(`  ${res.maos} mãos com vencedor, ${anuladas} sem jogo, ${batidasLixo} batidas com o lixo, ${escuros} compras no escuro, ${dobros} dobros, ${saidasAbre} vezes quem abriu saiu, ${automaticas} jogadas automáticas`)
 })
+
+test('sala sem dicas: bater sem jogo é blefe, não dá erro, mas deixa de castigo (só bate com carta do monte)', () => {
+  const t0 = 1_000_000
+  const m = criarMesa('PIF-0002', t0, { opcoes: { dicas: false } })
+  const [a, b, c3] = ['Ana', 'Bia', 'Caio'].map((n) => entrar(m, { nome: n, tokenHash: n }, t0))
+  comecar(m, a, 1)
+  acao(m, a, { tipo: 'valor', centavos: 100 }, 2)
+  acao(m, c3, { tipo: 'nao-escuro' }, 3)
+  acao(m, b, { tipo: 'jogar' }, 4)
+  acao(m, c3, { tipo: 'jogar' }, 5)
+  const h = m.mao!
+  darMao(m, b, cs('7C 7E 2P 3P 4P QC KC AC 9O')) // Bia espera um 7 de ouros ou paus
+  darMao(m, c3, cs('2C 5E 8O JP 3C1 6E1 9O1 QP1 KE'))
+  darMao(m, a, cs('5O 8E JE 5C1 8C1 JC1 6P 10P 9C'))
+  // Ana compra e joga fora um 5 de ouros: Caio toca em bater sem ter jogo -> castigo, sem erro.
+  acao(m, a, { tipo: 'comprar', de: 'monte' }, 6)
+  acao(m, a, { tipo: 'descartar', cartaId: c('5O').id }, 7)
+  const ev = acao(m, c3, { tipo: 'bater-lixo', cartaId: c('5O').id }, 8)
+  assert.equal(ev[0].tipo, 'errou-batida')
+  assert.deepEqual(h.castigados, [c3])
+  assert.equal(h.fase, 'jogo', 'a mão continua')
+  assert.throws(() => acao(m, c3, { tipo: 'bater-lixo', cartaId: c('5O').id }, 9), /só pode bater com carta que comprou do monte/)
+  // Bia (na vez) toca em BATER sem ter 10 cartas certas -> também castigo, e continua na vez dela.
+  acao(m, b, { tipo: 'comprar', de: 'lixo' }, 10)
+  assert.equal(acao(m, b, { tipo: 'bater' }, 11)[0].tipo, 'errou-batida')
+  assert.ok(h.castigados.includes(b))
+  assert.equal(h.etapa, 'descartar', 'continua na vez dela')
+  // Agora castigada e com carta do lixo na mão: bater nem é aceito.
+  assert.throws(() => acao(m, b, { tipo: 'bater' }, 12), /só pode bater com carta que comprou do monte/)
+  assert.deepEqual(conferir(m), [])
+})
+
+test('sala sem dicas: castigado bate com carta do monte; o app não bate sozinho por ninguém', () => {
+  const t0 = 1_000_000
+  const m = criarMesa('PIF-0003', t0, { opcoes: { dicas: false } })
+  const [a, b] = ['Ana', 'Bia'].map((n) => entrar(m, { nome: n, tokenHash: n }, t0))
+  comecar(m, a, 1)
+  acao(m, a, { tipo: 'valor', centavos: 100 }, 2)
+  acao(m, b, { tipo: 'jogar' }, 3)
+  const h = m.mao!
+  // Ana (na vez) blefa: compra e toca em bater sem jogo.
+  darMao(m, a, cs('2C 5E 8O JP 3C1 6E1 9O1 QP1 KE'))
+  acao(m, a, { tipo: 'comprar', de: 'monte' }, 4)
+  if (!descarteParaBater(h.maos[a])) {
+    const ev = acao(m, a, { tipo: 'bater' }, 5)
+    assert.equal(ev[0].tipo, 'errou-batida')
+    assert.equal(h.etapa, 'descartar', 'continua na vez dela, ainda precisa descartar')
+  }
+  acao(m, a, { tipo: 'descartar', cartaId: h.maos[a][0].id }, 6)
+  // Na vez de Bia, ela tem jogo pronto mas demora: o app NÃO bate por ela.
+  relogio(m, h.prazo! + 1)
+  darMao(m, b, cs('7C 7E 7O 2P 3P 4P QC KC AC'))
+  const id = h.monte[0].id
+  relogio(m, h.prazo! + 1)
+  assert.equal(h.fase, 'jogo', 'sem dicas, o tempo acabar não faz ninguém bater')
+  assert.equal(h.lixo[h.lixo.length - 1].id, id, 'descartou a carta que comprou')
+  // Ana castigada: compra do monte e, se fechar jogo, pode bater.
+  for (let i = 0; i < 6 && h.ordem[h.vez] !== a; i += 1) relogio(m, h.prazo! + 1)
+  if (h.etapa === 'reivindicar') relogio(m, h.prazo! + 1)
+  darMao(m, a, cs('7C1 7E1 7O1 2P1 3P1 4P1 QC1 KC1 9E'))
+  const ac = baralhos().find((x) => x.id === c('AC1').id)!
+  for (const k of Object.keys(h.maos)) h.maos[k] = h.maos[k].filter((x) => x.id !== ac.id)
+  h.lixo = h.lixo.filter((x) => x.id !== ac.id)
+  h.monte = [ac, ...h.monte.filter((x) => x.id !== ac.id)]
+  for (const k of Object.keys(h.maos)) while (h.maos[k].length < 9) h.maos[k].push(h.monte.pop()!)
+  acao(m, a, { tipo: 'comprar', de: 'monte' }, 20)
+  acao(m, a, { tipo: 'bater' }, 21)
+  assert.equal(h.fase, 'fim')
+  assert.equal(h.vencedorId, a)
+  assert.deepEqual(conferir(m), [])
+})
