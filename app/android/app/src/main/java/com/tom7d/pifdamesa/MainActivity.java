@@ -230,7 +230,7 @@ public class MainActivity extends Activity {
                 // Sair de uma tela: sempre pergunta antes.
                 if (r.startsWith("perguntar|")) {
                     new AlertDialog.Builder(this)
-                        .setMessage(r.substring("perguntar|".length))
+                        .setMessage(r.substring("perguntar|".length()))
                         .setPositiveButton("Sim", (d, w) -> webView.evaluateJavascript("window.pifVoltarSim&&window.pifVoltarSim()", null))
                         .setNegativeButton("Não", null)
                         .show();
