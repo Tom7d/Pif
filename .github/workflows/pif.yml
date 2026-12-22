@@ -120,11 +120,20 @@ jobs:
       - name: Chave de assinatura
         id: chave
         env:
+          PIF_ASSINATURA: ${{ secrets.PIF_ASSINATURA }}
           PIF_KEYSTORE_BASE64: ${{ secrets.PIF_KEYSTORE_BASE64 }}
           PIF_KEYSTORE_PASSWORD: ${{ secrets.PIF_KEYSTORE_PASSWORD }}
           PIF_KEY_ALIAS: ${{ secrets.PIF_KEY_ALIAS }}
           PIF_KEY_PASSWORD: ${{ secrets.PIF_KEY_PASSWORD }}
         run: |
+          # Jeito simples: um segredo só, PIF_ASSINATURA = "PIF1:apelido:senha:arquivo-em-base64".
+          if [ -n "$PIF_ASSINATURA" ]; then
+            v=$(printf '%s' "$PIF_ASSINATURA" | tr -d ' \r\n')
+            IFS=: read -r marca apelido senha arquivo <<< "$v"
+            if [ "$marca" != "PIF1" ] || [ -z "$arquivo" ]; then echo "::error::PIF_ASSINATURA está incompleta. Cole o texto inteiro do arquivo PIF-chave-do-app.txt."; exit 1; fi
+            echo "::add-mask::$senha"
+            PIF_KEYSTORE_BASE64="$arquivo"; PIF_KEYSTORE_PASSWORD="$senha"; PIF_KEY_ALIAS="$apelido"; PIF_KEY_PASSWORD="$senha"
+          fi
           if [ -n "$PIF_KEYSTORE_BASE64" ]; then
             echo "$PIF_KEYSTORE_BASE64" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/pif.keystore"
             {
