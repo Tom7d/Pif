@@ -162,8 +162,9 @@ jobs:
           perms=$(grep "uses-permission" badging.txt | grep -oE "name='[^']+'" | sort -u)
           echo "Permissões: $perms"
           [ "$perms" = "name='android.permission.INTERNET'" ] || { echo "::error::O app pede outra permissão além de internet"; exit 1; }
-          unzip -p "$APK" assets/www/index.html | grep -q "Jogar pela internet" || { echo "::error::Página sem a mesa pela internet"; exit 1; }
-          unzip -p "$APK" assets/www/index.html | grep -q "Chave Pix no fechamento" && { echo "::error::A opção de Pix voltou"; exit 1; }
+          unzip -p "$APK" assets/www/index.html > pagina.html
+          grep -q "Jogar pela internet" pagina.html || { echo "::error::Página sem a mesa pela internet"; exit 1; }
+          if grep -q "Chave Pix no fechamento" pagina.html; then echo "::error::A opção de Pix voltou"; exit 1; fi
           "$(dirname "$AAPT")/apksigner" verify --print-certs "$APK" | grep -E "Signer #1 certificate (DN|SHA-256)"
           echo "APK conferido."
 
