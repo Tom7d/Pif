@@ -12,3 +12,4 @@ saida/
 *.p12
 *.pem
 .env
+.dev.vars

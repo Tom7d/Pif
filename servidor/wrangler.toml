@@ -1,4 +1,4 @@
-# Servidor da mesa pela internet do Pif da Mesa (Cloudflare Workers, plano grátis).
+# Servidor da mesa pela internet do Pif Royale (Cloudflare Workers, plano grátis).
 name = "pif-da-mesa"
 main = "src/index.ts"
 compatibility_date = "2025-09-01"
@@ -8,10 +8,19 @@ workers_dev = true
 name = "SALAS"
 class_name = "Sala"
 
+# Contador anônimo para o painel do Tom (/painel).
+[[durable_objects.bindings]]
+name = "ESTATISTICAS"
+class_name = "Estatisticas"
+
 # Plano grátis: Durable Objects com SQLite.
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["Sala"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["Estatisticas"]
 
 # A página da mesa para quem joga pelo navegador (sem o app).
 [assets]

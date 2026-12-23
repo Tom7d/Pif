@@ -222,6 +222,7 @@ export function Sobre({ logo, fechar }: { logo: string; fechar: () => void }) {
         <button type="button" class="po-btn po-sobre-link" onClick={copiarDiscord}>💬 Discord · {AUTOR.discord} {copiado ? '✓ copiado' : '(tocar para copiar)'}</button>
         <a class="po-btn po-sobre-link" href={AUTOR.baixar} target="_blank" rel="noopener">📲 Baixar o app / mandar para os amigos</a>
         <p class="po-ajuda">Jogo de Pif com 2 baralhos, para jogar com os amigos na mesma mesa ou pela internet. Tudo em fichas: não tem dinheiro, pagamento nem cobrança.</p>
+        <p class="po-ajuda">🔒 Para saber quantas pessoas jogam, o app avisa 1 vez por dia que foi aberto, com um código aleatório. Não vai nome, contato nem nenhum dado pessoal.</p>
       </div>
     </div>
   )

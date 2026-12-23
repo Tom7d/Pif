@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#0C1611">
+<title>Painel · Pif Royale</title>
+<style>
+  :root { --ouro: #e9c46a; --verde: #1b402d; --texto: #e6eee8; --apagado: #9fb7a6; --card: #ffffff0d; --borda: #ffffff1f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--texto); background: #0c1611 radial-gradient(circle at 50% 0%, #1f4a34 0%, #0c1611 70%) no-repeat; min-height: 100vh; }
+  main { max-width: 760px; margin: 0 auto; padding: 18px 14px 40px; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  header img { width: 40px; height: 58px; object-fit: cover; border-radius: 8px; box-shadow: 0 3px 8px #0008; }
+  header h1 { margin: 0; font-family: Georgia, serif; font-size: 22px; color: var(--ouro); }
+  header small { color: var(--apagado); }
+  header .acoes { margin-left: auto; display: flex; gap: 8px; }
+  button { font: inherit; cursor: pointer; border-radius: 12px; border: 1px solid var(--borda); background: #ffffff14; color: #fff; padding: 9px 14px; font-weight: 700; }
+  button.prim { background: var(--ouro); color: #17251c; border: 0; }
+  .card { background: var(--card); border: 1px solid var(--borda); border-radius: 16px; padding: 14px; margin-bottom: 12px; }
+  .grade { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 12px; }
+  @media (min-width: 640px) { .grade { grid-template-columns: repeat(4, 1fr); } }
+  .num { background: var(--card); border: 1px solid var(--borda); border-radius: 16px; padding: 12px 14px; }
+  .num small { display: block; color: var(--apagado); font-size: 12px; font-weight: 600; }
+  .num b { display: block; font-size: 30px; line-height: 1.1; margin-top: 4px; }
+  .num i { font-style: normal; font-size: 12px; color: #9be3a8; }
+  .num.destaque { border-color: #e9c46a88; background: #e9c46a14; } .num.destaque b { color: var(--ouro); }
+  h2 { font-size: 16px; margin: 0 0 10px; color: var(--ouro); }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 7px 4px; text-align: right; border-bottom: 1px solid #ffffff12; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--apagado); font-weight: 600; font-size: 12px; }
+  .barras { display: flex; align-items: flex-end; gap: 4px; height: 140px; padding-top: 18px; }
+  .barra { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; min-width: 0; }
+  .barra span { font-size: 10px; color: var(--texto); margin-bottom: 2px; }
+  .barra div { width: 100%; background: linear-gradient(#e9c46a, #b8913a); border-radius: 5px 5px 2px 2px; min-height: 2px; }
+  .barra small { font-size: 9px; color: var(--apagado); margin-top: 4px; white-space: nowrap; }
+  .entrar { max-width: 380px; margin: 12vh auto 0; text-align: center; }
+  .entrar img { width: 90px; border-radius: 14px; box-shadow: 0 8px 20px #000a; }
+  input[type=password] { width: 100%; font: inherit; font-size: 17px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--borda); background: #0c1611; color: #fff; margin: 14px 0 10px; }
+  label.lembrar { display: flex; gap: 8px; align-items: center; justify-content: center; color: var(--apagado); font-size: 14px; margin-bottom: 14px; }
+  .erro { color: #ffb4a2; min-height: 1.3em; }
+  .dica { color: var(--apagado); font-size: 13px; line-height: 1.5; }
+  .pilulas { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pilula { background: #ffffff10; border: 1px solid var(--borda); border-radius: 999px; padding: 5px 12px; font-size: 13px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <section id="tela-entrar" class="entrar">
+    <img src="/logo.webp" alt="">
+    <h1 style="font-family:Georgia,serif;color:var(--ouro)">Painel do Pif Royale</h1>
+    <p class="dica">Só para o Tom7D. Digite a senha do painel.</p>
+    <form id="form">
+      <input id="senha" type="password" autocomplete="current-password" placeholder="Senha do painel" required>
+      <label class="lembrar"><input id="lembrar" type="checkbox" checked> Lembrar neste aparelho</label>
+      <button class="prim" style="width:100%">Entrar</button>
+    </form>
+    <p class="erro" id="erro"></p>
+  </section>
+
+  <section id="tela-painel" hidden>
+    <header>
+      <img src="/logo.webp" alt="">
+      <div><h1>Painel</h1><small id="atualizado"></small></div>
+      <div class="acoes"><button id="atualizar">↻</button><button id="sair">Sair</button></div>
+    </header>
+
+    <div class="grade">
+      <div class="num destaque"><small>Pessoas hoje</small><b id="hoje">–</b><i id="novos"></i></div>
+      <div class="num"><small>Últimos 7 dias</small><b id="semana">–</b></div>
+      <div class="num"><small>Últimos 30 dias</small><b id="mes">–</b></div>
+      <div class="num"><small>Celulares no total</small><b id="total">–</b></div>
+    </div>
+
+    <div class="card">
+      <h2>De onde jogam</h2>
+      <table>
+        <thead><tr><th></th><th>Hoje</th><th>7 dias</th><th>30 dias</th><th>Total</th></tr></thead>
+        <tbody id="origens"></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <h2>Pessoas por dia (últimos 14 dias)</h2>
+      <div class="barras" id="barras"></div>
+    </div>
+
+    <div class="card">
+      <h2>Partidas</h2>
+      <table>
+        <thead><tr><th></th><th>Hoje</th><th>7 dias</th><th>30 dias</th><th>Total</th></tr></thead>
+        <tbody id="partidas"></tbody>
+      </table>
+      <p class="dica">Mesas, jogadores e mãos contam a mesa pela internet. O treino conta as partidas contra robôs. A mesa do Wi-Fi não passa pelo servidor, então não entra aqui (só conta quem abriu o app).</p>
+    </div>
+
+    <div class="card">
+      <h2>Versões do app em uso (30 dias)</h2>
+      <div class="pilulas" id="versoes"></div>
+    </div>
+
+    <div class="card">
+      <h2>Downloads do APK (GitHub)</h2>
+      <div class="pilulas" id="downloads"><span class="pilula">carregando…</span></div>
+      <p class="dica">Conta cada download, não pessoas (a mesma pessoa pode baixar mais de uma vez).</p>
+    </div>
+  </section>
+</main>
+<script>
+  var CHAVE = 'pif-painel-senha'
+  var $ = function (id) { return document.getElementById(id) }
+  var senha = ''
+  try { senha = localStorage.getItem(CHAVE) || sessionStorage.getItem(CHAVE) || '' } catch (e) {}
+  var fmt = function (n) { return (Number(n) || 0).toLocaleString('pt-BR') }
+  var ORIGENS = [['app', '📱 App'], ['navegador', '🌐 Navegador (sem app)'], ['wifi', '📶 Convidados do Wi-Fi']]
+  var CONT = [['mesas', '🃏 Mesas criadas'], ['jogadores', '👥 Jogadores que entraram'], ['maos', '🏆 Mãos jogadas (com batida)'], ['treinos', '🤖 Treinos contra robôs']]
+
+  function mostrarEntrar(msg) { $('tela-painel').hidden = true; $('tela-entrar').hidden = false; $('erro').textContent = msg || '' }
+
+  function carregar() {
+    if (!senha) return mostrarEntrar('')
+    fetch('/api/painel', { headers: { authorization: 'Bearer ' + senha }, cache: 'no-store' }).then(function (r) {
+      return r.json().then(function (d) { return { ok: r.ok, d: d } })
+    }).then(function (x) {
+      if (!x.ok) {
+        if (x.d && x.d.erro === 'senha-nao-configurada') return mostrarEntrar('A senha do painel ainda não foi criada no Cloudflare (segredo PAINEL_SENHA).')
+        try { localStorage.removeItem(CHAVE); sessionStorage.removeItem(CHAVE) } catch (e) {}
+        senha = ''
+        return mostrarEntrar('Senha errada. Tente de novo.')
+      }
+      desenhar(x.d)
+    }).catch(function () { mostrarEntrar('Sem conexão com o servidor. Tente de novo.') })
+  }
+
+  function desenhar(d) {
+    $('tela-entrar').hidden = true; $('tela-painel').hidden = false
+    var a = d.aparelhos, c = d.contadores
+    $('hoje').textContent = fmt(a.hoje.total)
+    $('novos').textContent = a.novosHoje ? '+' + fmt(a.novosHoje) + ' novos hoje' : ''
+    $('semana').textContent = fmt(a.semana.total)
+    $('mes').textContent = fmt(a.mes.total)
+    $('total').textContent = fmt(a.total.total)
+    $('origens').innerHTML = ORIGENS.map(function (o) {
+      return '<tr><td>' + o[1] + '</td><td>' + fmt(a.hoje[o[0]]) + '</td><td>' + fmt(a.semana[o[0]]) + '</td><td>' + fmt(a.mes[o[0]]) + '</td><td>' + fmt(a.total[o[0]]) + '</td></tr>'
+    }).join('')
+    $('partidas').innerHTML = CONT.map(function (k) {
+      return '<tr><td>' + k[1] + '</td><td>' + fmt(c.hoje[k[0]]) + '</td><td>' + fmt(c.semana[k[0]]) + '</td><td>' + fmt(c.mes[k[0]]) + '</td><td>' + fmt(c.total[k[0]]) + '</td></tr>'
+    }).join('')
+    var max = Math.max.apply(null, d.dias.map(function (x) { return x.aparelhos }).concat([1]))
+    $('barras').innerHTML = d.dias.map(function (x) {
+      var h = Math.round((x.aparelhos / max) * 100)
+      var dia = x.dia.slice(8, 10) + '/' + x.dia.slice(5, 7)
+      return '<div class="barra" title="' + dia + ': ' + x.aparelhos + ' pessoas, ' + x.mesas + ' mesas, ' + x.maos + ' mãos, ' + x.treinos + ' treinos"><span>' + (x.aparelhos || '') + '</span><div style="height:' + h + '%"></div><small>' + dia + '</small></div>'
+    }).join('')
+    $('versoes').innerHTML = d.versoes.length ? d.versoes.map(function (v) { return '<span class="pilula">' + String(v.versao).replace(/[<>&]/g, '') + ': ' + fmt(v.n) + '</span>' }).join('') : '<span class="pilula">ainda sem dados</span>'
+    $('atualizado').textContent = 'Atualizado ' + new Date(d.agora).toLocaleString('pt-BR')
+  }
+
+  function downloads() {
+    fetch('https://api.github.com/repos/Tom7d/Pif/releases?per_page=100').then(function (r) { return r.ok ? r.json() : [] }).then(function (rels) {
+      var total = 0, ultima = null
+      rels.forEach(function (rel, i) {
+        var n = 0
+        rel.assets.forEach(function (as) { if (/\.apk$/.test(as.name)) n += as.download_count })
+        total += n
+        if (i === 0) ultima = { v: rel.tag_name, n: n }
+      })
+      $('downloads').innerHTML = '<span class="pilula">Total: <b>' + fmt(total) + '</b></span>' + (ultima ? '<span class="pilula">Versão mais nova (' + ultima.v + '): <b>' + fmt(ultima.n) + '</b></span>' : '')
+    }).catch(function () { $('downloads').innerHTML = '<span class="pilula">GitHub não respondeu agora</span>' })
+  }
+
+  $('form').addEventListener('submit', function (e) {
+    e.preventDefault()
+    senha = $('senha').value
+    try { (($('lembrar').checked) ? localStorage : sessionStorage).setItem(CHAVE, senha) } catch (er) {}
+    $('senha').value = ''
+    carregar(); downloads()
+  })
+  $('atualizar').addEventListener('click', function () { carregar(); downloads() })
+  $('sair').addEventListener('click', function () { try { localStorage.removeItem(CHAVE); sessionStorage.removeItem(CHAVE) } catch (e) {} senha = ''; mostrarEntrar('') })
+  carregar(); if (senha) downloads()
+</script>
+</body>
+</html>

@@ -8,6 +8,7 @@ import { conectar, criarMesa, esquecer, infoMesa, mesasSalvas, normalizarCodigo,
 import { dinheiro, gerarImagem, jsQR, lerFoto, qrcode, salvarImagem, type Resumo } from './foto.ts'
 import { treinoLocal, type OpcoesTreino } from './treino.ts'
 import { iniciarVoltar } from './voltar.ts'
+import { avisarQueAbriu, avisarTreino } from './contador.ts'
 import { Ajuda, AUTOR, BotaoAjuda, RegrasMesa, Sobre, Tutorial, tutorialVisto, type Topico } from './ajuda.tsx'
 import { banner, epoca, fraseDaEpoca, logoDoDia, mesaAberta } from './marca.ts'
 const logo = logoDoDia()
@@ -15,6 +16,7 @@ import { aplicar as aplicarTela, escolhaAtual, escolher, iniciarTela, mudar, ouv
 
 iniciarTela()
 iniciarVoltar()
+setTimeout(avisarQueAbriu, 2500)
 
 /** Botões A- / A+ / Automático para o tamanho da letra e da tela. */
 export function TamanhoLetra() {
@@ -775,6 +777,7 @@ function App({ fechar, codigoInicial }: { fechar?: () => void; codigoInicial: st
       professor: (texto) => { const id = Date.now() + Math.random(); setProfessor({ texto, id }); setTimeout(() => setProfessor((p) => (p?.id === id ? null : p)), 9000) },
     }
     // Treino contra robôs roda no próprio celular; a mesa pela internet fala com o servidor.
+    if (tela.treino) avisarTreino()
     const c = tela.treino ? treinoLocal(tela.treino, ouvintes) : conectar(tela.codigo, tela.entrada, ouvintes)
     conn.current = c
     return () => c.fechar()

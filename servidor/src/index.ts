@@ -3,11 +3,24 @@
 // O servidor embaralha, dá as cartas, controla a vez, confere as jogadas e a batida,
 // e manda para cada celular SÓ as cartas dele. O app só anota valores: nada de pagamento.
 import { DurableObject } from 'cloudflare:workers'
+import { Estatisticas, ORIGENS, type Contador, type Origem } from './estatisticas.ts'
 import { acao, criarMesa, entrar, ErroMesa, marcarConexao, proximoPrazo, relogio, visao, type Acao, type Evento, type Mesa } from '../../compartilhado/mesa.ts'
 
 export interface Env {
   SALAS: DurableObjectNamespace<Sala>
+  ESTATISTICAS?: DurableObjectNamespace<Estatisticas>
   ASSETS?: Fetcher
+  /** Senha do painel (segredo salvo no Cloudflare pelo Tom). */
+  PAINEL_SENHA?: string
+}
+
+export { Estatisticas }
+
+/** Conta algo no painel sem atrapalhar o jogo (se der erro, ignora). */
+function contar(env: Env, nome: Contador, esperar?: (p: Promise<unknown>) => void) {
+  if (!env.ESTATISTICAS) return
+  const p = env.ESTATISTICAS.get(env.ESTATISTICAS.idFromName('global')).contar(nome).catch(() => undefined)
+  esperar?.(p)
 }
 
 const CODIGO = /^PIF-\d{4}$/
@@ -17,7 +30,7 @@ const REACOES = ['😂', '😡', '👏', '😱', '🔥', '🙏', '😎', '💸',
 const cors = {
   'access-control-allow-origin': '*',
   'access-control-allow-methods': 'GET, POST, OPTIONS',
-  'access-control-allow-headers': 'content-type',
+  'access-control-allow-headers': 'content-type, authorization',
 }
 
 function json(dados: unknown, status = 200) {
@@ -45,7 +58,7 @@ export function normalizarCodigo(t: string) {
 }
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     const url = new URL(req.url)
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors })
     if (url.pathname === '/api/saude') return json({ ok: true, servico: 'pif-da-mesa', versao: 2 })
@@ -58,9 +71,36 @@ export default {
         const codigo = codigoNovo()
         const sala = env.SALAS.get(env.SALAS.idFromName(codigo))
         const r = await sala.criar(codigo, corpo)
-        if (r.ok) return json({ codigo })
+        if (r.ok) { contar(env, 'mesas', (p) => ctx?.waitUntil(p)); return json({ codigo }) }
       }
       return json({ erro: 'Não achei um código livre. Tente de novo.' }, 503)
+    }
+
+    // ---- contador anônimo (painel do Tom) ----
+    if (url.pathname === '/api/ping' && req.method === 'POST') {
+      let c: { id?: unknown; origem?: unknown; versao?: unknown } = {}
+      try { c = await req.json() } catch { /* sem corpo */ }
+      const id = typeof c.id === 'string' && /^[a-z0-9-]{16,64}$/i.test(c.id) ? c.id : null
+      const origem = ORIGENS.includes(c.origem as Origem) ? (c.origem as Origem) : null
+      if (!id || !origem || !env.ESTATISTICAS) return json({ ok: false }, 400)
+      const est = env.ESTATISTICAS.get(env.ESTATISTICAS.idFromName('global'))
+      // o código do celular é embaralhado antes de guardar
+      ctx?.waitUntil(sha256(`pif:${id}`).then((h) => est.aparelho(h.slice(0, 32), origem, typeof c.versao === 'string' ? c.versao : '?')).catch(() => undefined))
+      return json({ ok: true })
+    }
+    if (url.pathname === '/api/evento' && req.method === 'POST') {
+      let c: { tipo?: unknown } = {}
+      try { c = await req.json() } catch { /* sem corpo */ }
+      if (c.tipo !== 'treino') return json({ ok: false }, 400)
+      contar(env, 'treinos', (p) => ctx?.waitUntil(p))
+      return json({ ok: true })
+    }
+    if (url.pathname === '/api/painel') {
+      if (!env.PAINEL_SENHA) return json({ erro: 'senha-nao-configurada' }, 503)
+      const senha = (req.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '')
+      if (!senha || (await sha256(senha)) !== (await sha256(env.PAINEL_SENHA))) return json({ erro: 'senha-errada' }, 401)
+      if (!env.ESTATISTICAS) return json({ erro: 'sem-contador' }, 503)
+      return json(await env.ESTATISTICAS.get(env.ESTATISTICAS.idFromName('global')).resumo())
     }
 
     const m = /^\/api\/mesas\/([^/]+)(\/ws)?$/.exec(url.pathname)
@@ -182,6 +222,7 @@ export class Sala extends DurableObject<Env> {
           if (m.pinHash && (await sha256(`${m.codigo}:${String(msg.pin ?? '')}`)) !== m.pinHash) throw new ErroMesa('PIN errado. Peça os 4 números para quem criou a mesa.')
           token = tokenNovo()
           id = entrar(m, { nome: msg.nome, avatar: typeof msg.avatar === 'string' ? msg.avatar : undefined, tokenHash: await sha256(token), espectador: msg.espectador === true }, agora)
+          if (msg.espectador !== true) contar(this.env, 'jogadores', (p) => this.ctx.waitUntil(p))
         }
         a.jogadorId = id
         ws.serializeAttachment(a)
@@ -211,6 +252,7 @@ export class Sala extends DurableObject<Env> {
       const antes = structuredClone(this.mesa)
       try {
         const eventos = acao(this.mesa, a.jogadorId, msg.acao as Acao, agora)
+        if (eventos.some((e) => e.tipo === 'bateu')) contar(this.env, 'maos', (p) => this.ctx.waitUntil(p))
         marcarConexao(this.mesa, a.jogadorId, true, agora)
         await this.salvar()
         this.espalhar(eventos)
@@ -256,6 +298,7 @@ export class Sala extends DurableObject<Env> {
     const antes = structuredClone(this.mesa)
     try {
       const eventos = relogio(this.mesa, agora)
+      if (eventos.some((e) => e.tipo === 'bateu')) contar(this.env, 'maos', (p) => this.ctx.waitUntil(p))
       await this.salvar()
       this.espalhar(eventos)
     } catch (e) {
